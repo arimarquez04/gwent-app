@@ -37,9 +37,10 @@ Spring Boot 3.x microservices (Java 21) with a BFF pattern. All public traffic e
 **Service ports:**
 - `bff-service` — 8080 (public entry, `/api/**`)
 - `jugador-service` — 8082
-- `ingame-service` — 8083
+- `ingame-service` — 8083 (`/ingame/v1`)
+- `ranking-service` — 8084 (`/ranking/v1`)
 - `auth-service` — 8085 (`/auth/v1`)
-- `solicitud-service` — port not yet assigned
+- `solicitud-service` — 8086 (`/solicitud/v1`)
 
 **Database:** MySQL on `localhost:3306`, database `gwent`, user `root`/`admin`. All services share the same DB instance.
 
@@ -87,6 +88,8 @@ Exception handlers location:
 - `auth-service`: `com.arimar.gwent.authservice.exception.ApiExceptionHandler`
 - `jugador-service`: `com.arimar.gwent.jugadorservice.exception.GlobalExceptionHandler`
 - `ingame-service`: `com.arimar.gwent.ingameservice.exception.GlobalExceptionHandler`
+- `ranking-service`: `com.arimar.gwent.rankingservice.exception.GlobalExceptionHandler`
+- `solicitud-service`: `com.arimar.gwent.solicitudservice.exception.GlobalExceptionHandler`
 - `bff-service`: `com.arimar.gwent.bff.exception.GlobalExceptionHandler`
 
 ## Adding New Functionality — Checklist
@@ -121,10 +124,10 @@ Exception handlers location:
 
 ## Known Issues / Gotchas
 
-- `solicitud-service` is an empty skeleton (only `Application.java`).
-- `ingame-service` game matches (partidas) are MVP: only `UNIDAD` cards can be played. `CLIMA`/`ESPECIAL` cards are drawn but cannot be played yet. Card abilities and leader abilities are not implemented.
-- The `CreatePartidaRequest` requires both players' deck IDs (temporary for testing). This will be replaced when `solicitud-service` handles challenge acceptance and triggers match creation.
+- `ranking-service` reads the `gw_jugador` table directly (read-only `@Immutable` entity) instead of calling `jugador-service`. Schema changes to `gw_jugador` can break it (DT-01).
+- `ingame-service` game matches (partidas): `UNIDAD` and `CLIMA` cards are playable, plus `ESPECIAL` cards with `DECOY`, `CLIMA_LIMPIO`, `SCORCH`, `MARDROEME` or `CUERNO_DEL_COMANDANTE`. Card abilities and leader abilities are implemented (see `AbilityRules.md`). Exception: "Toque de Axii" (`ESPECIAL`, `ESCUDO_IMPENETRABLE`) has no implementation and is rejected with 422 (see DT-04 in `docs/deuda-tecnica.md`).
+- Matches are created only through `solicitud-service` when a challenge is accepted (the BFF no longer exposes `POST /api/v1/partidas`). The player who accepts becomes J1. `CreatePartidaRequest` in `ingame-service` still takes both players' deck IDs in the body (DT-03).
 
 ## OpenAPI / Swagger
 
-Available at `/swagger-ui/index.html` on each service that has `springdoc-openapi` configured (auth-service, bff-service, jugador-service).
+Available at `/swagger-ui/index.html` on each service that has `springdoc-openapi` configured (auth-service, bff-service, jugador-service, ingame-service, ranking-service, solicitud-service).
