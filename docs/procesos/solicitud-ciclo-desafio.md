@@ -23,6 +23,7 @@ Este documento describe el ciclo de vida completo de un **desafío entre jugador
 
 **Qué no cubre:**
 - El ciclo de vida de la partida creada (ver [ingame-ciclo-partida.md](ingame-ciclo-partida.md)).
+- Cómo se arma y activa un mazo (ver [ingame-mazos-y-cartas.md](ingame-mazos-y-cartas.md)).
 - Consulta de historial de solicitudes no pendientes (no implementado; ver §10).
 
 ---

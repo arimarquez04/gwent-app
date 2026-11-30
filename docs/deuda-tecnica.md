@@ -27,6 +27,14 @@ Este archivo centraliza toda la deuda técnica y las limitaciones conocidas del 
 | [DT-11](#dt-11) | Notificación de resultado best-effort, previa al commit y no idempotente | Media | `ingame-service`, `jugador-service` | `ingame-ciclo-partida` |
 | [DT-12](#dt-12) | Sin abandono, rendición ni timeout de partida | Media | `ingame-service` | `ingame-ciclo-partida` |
 | [DT-13](#dt-13) | `match-result` y creación de partida aceptan cualquier JWT de jugador | **Alta** (según exposición de red) | `jugador-service`, `ingame-service` | `ingame-ciclo-partida` |
+| [DT-14](#dt-14) | Copias por carta en el mazo sin validar; el catálogo no alcanza para 22 unidades | **Alta** | `ingame-service` | `ingame-mazos-y-cartas` |
+| [DT-15](#dt-15) | Editar el líder de un mazo cambia el líder de la partida en curso | **Alta** | `ingame-service` | `ingame-mazos-y-cartas` |
+| [DT-16](#dt-16) | Un mazo usado en una partida no se puede borrar (409 genérico) | Media | `ingame-service` | `ingame-mazos-y-cartas` |
+| [DT-17](#dt-17) | Desbloqueo de cartas gratuito y autoservicio | Media | `ingame-service`, `bff-service` | `ingame-mazos-y-cartas` |
+| [DT-18](#dt-18) | `match-result` exitoso (204) se trata como error: WARN falso en cada partida | Media | `ingame-service`, `gwent-commons` | `plan-tests-partidas` |
+| [DT-19](#dt-19) | Bugs menores de habilidades confirmados por tests (Señuelo, Scorch, Médico, máquina de estados) | Baja | `ingame-service` | `plan-tests-partidas` |
+| [DT-20](#dt-20) | ~~MUSTER con copias en el mazo falla con 500~~ (resuelto) | Alta | `ingame-service` | `plan-tests-partidas` |
+| [DT-21](#dt-21) | ~~Cuerno y Mardroeme como slot lateral quedan sin fila~~ (resuelto) | Alta | `ingame-service` | `plan-tests-partidas` |
 
 ---
 
@@ -184,3 +192,114 @@ Este archivo centraliza toda la deuda técnica y las limitaciones conocidas del 
 - **Fuente:** `SecurityConfig` de ambos servicios (`anyRequest().authenticated()`)
 - **Corrección sugerida:** Autenticación de servicio a servicio (client credentials / scope interno) o aislar esos puertos en red privada.
 - **Estado:** Conocido.
+
+---
+
+### DT-14
+**Copias por carta en el mazo sin validar; el catálogo no alcanza para 22 unidades**
+
+- **Severidad:** Alta
+- **Servicios:** `ingame-service`
+- **Descripción:** `MazoService.validateCartas()` comprueba que cada carta esté desbloqueada, pero no que `cantidad` sea positiva ni que no supere las copias que el jugador posee o `maxCopias`. Además, editar un mazo `ACTIVO` no revalida el mínimo de 22 unidades. Con el catálogo de `seed-data.sql`, ninguna facción llega a 22 unidades respetando `maxCopias` (el máximo es 20, en Reinos del Norte); hoy los mazos se activan solo gracias a esta falta de validación.
+- **Fuente:** `ingame-service/.../service/MazoService.java` (`validateCartas()`, `updateMazo()`, `setActiveMazo()`); `seed-data.sql`.
+- **Corrección sugerida:** Primero ampliar el catálogo o bajar `MIN_UNIDADES_PARA_ACTIVAR`; después validar `1 ≤ cantidad ≤ min(copias poseídas, maxCopias)` y revalidar al editar un mazo activo. Agregar la validación sola deja a todos sin poder activar mazos.
+- **Estado:** Conocido. Ver `procesos/ingame-mazos-y-cartas.md` §8.1.
+
+---
+
+### DT-15
+**Editar el líder de un mazo cambia el líder de la partida en curso**
+
+- **Severidad:** Alta
+- **Servicios:** `ingame-service`
+- **Descripción:** `Partida` guarda una referencia al `Mazo`, no una copia del líder. `PartidaService` lee `mazo.getLider()` en cada resolución de ronda, al usar el líder y al armar el DTO. `updateMazo()` no comprueba si el mazo está en una partida activa, así que un jugador puede cambiar de líder en plena partida (incluso después de haber usado el anterior).
+- **Fuente:** `PartidaService.getLiderHabilidadSafe()`, `MazoService.updateMazo()`.
+- **Corrección sugerida:** Copiar el líder (o su habilidad) a `Partida` al crearla, o rechazar con 409 la edición de un mazo que está en una partida no terminada.
+- **Estado:** Detectado por lectura de código, no reproducido.
+
+---
+
+### DT-16
+**Un mazo usado en una partida no se puede borrar (409 genérico)**
+
+- **Severidad:** Media
+- **Servicios:** `ingame-service`
+- **Descripción:** `gw_partida` tiene FK a `gw_mazo` sin `ON DELETE`. Borrar un mazo que se usó en cualquier partida, aunque esté terminada, falla con `DataIntegrityViolationException`, que el handler devuelve como 409 "Data integrity violation", sin explicar la causa. Como esos mazos cuentan para el límite de 3 por facción, un jugador puede quedar sin poder crear mazos nuevos en esa facción.
+- **Fuente:** `seed-data.sql` (FK de `gw_partida`), `MazoService.deleteMazo()`, `GlobalExceptionHandler`.
+- **Corrección sugerida:** Borrado lógico o estado "archivado" que no cuente para el límite; como mínimo, comprobar antes de borrar y devolver un mensaje claro.
+- **Estado:** Conocido.
+
+---
+
+### DT-17
+**Desbloqueo de cartas gratuito y autoservicio**
+
+- **Severidad:** Media (baja mientras el sistema sea de pruebas)
+- **Servicios:** `ingame-service`, `bff-service`
+- **Descripción:** `POST /api/v1/players/me/cards` permite a cualquier jugador autenticado desbloquear cualquier carta, incluidos líderes, sin costo ni límite. La colección no restringe nada en la práctica.
+- **Fuente:** `CartaJugadorController`, `CartaJugadorService.unlockCards()`, `PlayerCardGatewayController` (BFF).
+- **Corrección sugerida:** Que el desbloqueo lo dispare el servidor (mazo inicial al registrarse, recompensas por partida) y quitar o proteger el endpoint público.
+- **Estado:** Conocido.
+
+---
+
+### DT-18
+**`match-result` exitoso (204) se trata como error: WARN falso en cada partida**
+
+- **Severidad:** Media (las estadísticas sí se actualizan, pero el monitoreo queda inútil)
+- **Servicios:** `ingame-service`, `gwent-commons` (`gwent-communication`)
+- **Descripción:** `jugador-service` responde `204 No Content` a `POST /api/v1/players/match-result`. `GenericRestInvokerImpl` devuelve `ServiceCallResponse(204, ok = null, error = null)` para un 204, y `isOk()` es `ok != null`, así que da `false`. `JugadorServiceClient.reportMatchResult()` interpreta eso como error y lanza la excepción de `errorMapper`. `PartidaService.notificarResultado()` la captura y escribe `Failed to update player stats for match …` en **cada** partida terminada, aunque la actualización haya funcionado. Así no se puede distinguir un fallo real de uno falso.
+- **Fuente:** `gwent-commons/.../invoker/GenericRestInvokerImpl.java` (rama `status == NO_CONTENT`), `ServiceCallResponse.isOk()`, `ingame-service/.../client/JugadorServiceClient.java`.
+- **Corrección sugerida:** En el cliente, considerar éxito cualquier `httpStatus().is2xxSuccessful()` sin `error`. O, en commons, que `isOk()` sea `error == null && httpStatus.is2xxSuccessful()` (afecta a todos los servicios: revisar otros endpoints 204, como `DELETE` de mazos desde el BFF).
+- **Estado:** Confirmado por el test JC-04 (2026-11-30), sin arreglar.
+
+---
+
+### DT-19
+**Bugs menores de habilidades confirmados por tests**
+
+- **Severidad:** Baja
+- **Servicios:** `ingame-service`
+- **Descripción:** Cada ítem tiene un test con `@Tag("bug-conocido")` que hoy falla (ver `testing/plan-tests-partidas.md` §6):
+  - **SM-09:** una carta con zona `null` lanza `NullPointerException` en `CartaPartidaStateMachine` (el mapa de transiciones es un `Map.of()`), en vez de `IllegalStateException` con mensaje.
+  - **HA-31:** el Médico revive un Berserker con `transformado = true`; AbilityRules dice que debe resetearse a `false`. Ningún código pone el flag en `false` (tampoco al ir al cementerio ni al barajar cementerios).
+  - **HA-56 / HA-57:** el Señuelo acepta como objetivo una carta de clima o una de slot lateral (Cuerno, Mardroeme) y la devuelve a la mano.
+  - **HA-71:** un Scorch especial que no alcanza el umbral (o no tiene candidatos) queda en CAMPO con fila `null` hasta el fin de la ronda, porque el `return` temprano saltea el autodescarte (AbilityRules, SCORCH regla 5).
+  - **LS-53:** `LIDER_DISCARD_DRAW` con el mismo id dos veces pasa la validación; la segunda llamada a `usarInstantaneo` intenta CEMENTERIO → CEMENTERIO y lanza `IllegalStateException` (500).
+  - **LS-63:** el Scorch de líder (`procesarScorchFila` de `LiderService`) no tiene el control `maxFuerza <= 0` que sí tiene el de cartas: con un héroe de 10 y un Señuelo en la fila, destruye el Señuelo.
+  - **PS-D08:** con `LIDER_DOUBLE_SPIES` activo, `buildTableroDTO` usa `calcularFilaPublica`, que no dobla espías: el tablero muestra menos fuerza que la que se usa al resolver la ronda.
+  - **PS-M16:** `POST /mulligan` con `"cartaPartidaIds": null` lanza `NullPointerException` (500). El DTO no tiene `@NotNull` ni el servicio trata `null` como lista vacía.
+  - **PC-02 / PC-06 / PC-07:** `GlobalExceptionHandler` de `ingame-service` no maneja `MethodArgumentNotValidException` ni `HttpMessageNotReadableException`; las captura el handler genérico y responden 500 "Internal server error" en lugar de 400. Afecta a cualquier body con campos `@NotNull` vacíos o enums inválidos. (El BFF valida algunos DTOs antes, pero no todos.)
+  - **BF-06:** en el BFF, una ruta inexistente (`POST /api/v1/partidas`) responde 500 en lugar de 404, porque el handler genérico captura `NoResourceFoundException`. Además, `IngameServiceClient.createPartida()` del BFF quedó sin uso desde que se retiró el endpoint.
+  - **Infraestructura:** `Partida` y `CartaPartida` usan `@Data` y se referencian mutuamente, así que `toString()` entra en recursión infinita (`StackOverflowError`). Hoy no se loguea ninguna entidad entera, pero bastaría un `log.debug("{}", partida)`. Corrección: `@ToString.Exclude` en `Partida.cartas`, `Partida.rondas` y en las referencias a `partida` (lo mismo para `equals/hashCode`).
+- **Fuente:** `CartaPartidaStateMachine.transicionar()`; `HabilidadService.procesarMedico()`, `validateDecoyTarget()`, `procesarScorch()`.
+- **Corrección sugerida:** Validar zona no nula; resetear `transformado` al revivir (o al descartar); exigir `tipo == UNIDAD` y `!esSlotLateral` en el objetivo del Señuelo; descartar el Scorch especial antes de los `return`.
+- **Estado:** Confirmado por tests (2026-11-30). Se irán sumando los de los bloques siguientes.
+
+---
+
+### DT-20
+**MUSTER con copias en el mazo falla con 500**
+
+- **Severidad:** Alta — una habilidad entera no funciona.
+- **Servicios:** `ingame-service`
+- **Descripción:** `HabilidadService.procesarMuster()` llama a `cartaStateMachine.jugar(cp, fila)` sobre las copias que están en `MAZO`, pero `CartaPartidaStateMachine` solo permite `MAZO → MANO`. Se lanza `IllegalStateException`, el handler la devuelve como 500 y la transacción revierte la jugada. Un jugador no puede jugar una carta con MUSTER mientras queden copias en su mazo; solo funciona cuando no hay copias (y entonces no hace nada).
+- **Fuente:** `HabilidadService.procesarMuster()`; test HA-40 de `HabilidadServiceAlJugarTest`.
+- **Corrección sugerida:** Mismo patrón que `LiderService.procesarPickClima()`: `robar(cp)` y luego `jugar(cp, fila)`. O agregar a la máquina de estados un método explícito `invocarDesdeMazo()` con la transición `MAZO → CAMPO`, documentada en `MachineStates.md`.
+- **Estado:** **Resuelto (2026-11-30).** `procesarMuster` ahora hace `robar` + `jugar`. El test HA-40 quedó como regresión.
+
+---
+
+### DT-21
+**Cuerno y Mardroeme como slot lateral quedan sin fila: no tienen efecto**
+
+- **Severidad:** Alta — dos cartas especiales no hacen nada.
+- **Servicios:** `ingame-service`
+- **Descripción:** En `PartidaService.jugarCarta()`, para las cartas de slot lateral se valida `req.fila` (no puede ser `null` ni `AGIL` ni estar ocupada), pero la fila que se asigna sale de `determinarFila(carta, req.getFila())`, que para una carta de fila fija devuelve la del catálogo. En `seed-data.sql` "Cuerno del Comandante" y "Mardroeme" tienen fila `NULL`, así que quedan en `CAMPO` con `filaEnCampo = null`. Consecuencias:
+  - `tieneHorn()` busca por fila: el Cuerno nunca dobla.
+  - `procesarMardroeme()` sale si la fila es `null`, y `procesarBerserker()` tampoco la encuentra: nunca transforma.
+  - El control de "slot ocupado" compara por fila: nunca salta, se pueden apilar.
+  - `buildTableroDTO()` nunca los muestra en `slotLateral*`.
+- **Fuente:** `PartidaService.jugarCarta()` (cálculo de `filaDestino`); `seed-data.sql` (filas de esas cartas); test PS-J17.
+- **Corrección sugerida:** para `esSlotLateral`, usar `req.getFila()` como `filaDestino` en lugar de `determinarFila()`.
+- **Estado:** **Resuelto (2026-11-30).** Para cartas de slot lateral, `filaDestino = req.getFila()`. Regresión: PS-J17, PS-J17b (el Cuerno dobla al resolver), PS-J17c (la Mardroeme transforma) y PS-J17d (segundo Cuerno en la misma fila → 422).

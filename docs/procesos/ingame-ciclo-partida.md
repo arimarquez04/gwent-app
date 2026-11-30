@@ -23,6 +23,7 @@ Describe el ciclo de vida completo de una **partida**: desde que se crea (al ace
 
 **Qué no cubre (ver documentos específicos):**
 - Creación del desafío y aceptación → [solicitud-ciclo-desafio.md](solicitud-ciclo-desafio.md).
+- Armado y activación de mazos, y qué pasa si se editan durante la partida → [ingame-mazos-y-cartas.md](ingame-mazos-y-cartas.md).
 - Transiciones de zona de cada carta (`MAZO`, `MANO`, `CAMPO`, `CEMENTERIO`) → [MachineStates.md](../../MachineStates.md).
 - Efecto y precedencia de habilidades, clima y líderes → [AbilityRules.md](../../AbilityRules.md).
 
@@ -344,7 +345,7 @@ Todos los logs de partida llevan el prefijo `[P-{id}]`, lo que permite reconstru
 | `[P-x] Mulligan completado → EN_CURSO` (INFO) | Inicio real | — |
 | `[P-x] === Ronda n === J1=… pts vs J2=… pts …` (INFO) | Cada resolución | Incluye líderes y flags: base para disputar un resultado. |
 | `[P-x] Partida TERMINADA — …` (INFO) | Fin | — |
-| `Failed to update player stats for match x: …` (WARN) | Falla E9 | **Es la única señal de estadísticas perdidas.** Conviene una alerta sobre este texto. |
+| `Failed to update player stats for match x: …` (WARN) | Falla E9 | **Hoy no es confiable:** se escribe en cada partida terminada, también cuando la actualización funcionó, porque el 204 de `jugador-service` se interpreta como error ([DT-18](../deuda-tecnica.md#dt-18)). Hasta corregirlo, para saber si se perdieron estadísticas hay que comparar `gw_partida` con `gw_jugador`. Una vez corregido, este WARN pasa a ser la señal de estadísticas perdidas y conviene alertar sobre él. |
 | `Transición de carta inválida: …` (ERROR vía handler genérico) | E8 | Bug de lógica. |
 
 **Recuperación manual de E9** (estadísticas no registradas): con el `partidaId` del WARN, leer `jugador_uno_id`, `jugador_dos_id`, `ganador_id`, `empate` de `gw_partida` y reenviar `POST /api/v1/players/match-result` a `jugador-service` con un JWT válido. Antes, confirmar en `gw_jugador` que no se aplicó ya (el endpoint no es idempotente).
