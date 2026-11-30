@@ -49,7 +49,7 @@ class PartidaEscenariosTest {
     private final HabilidadService habilidades = new HabilidadService(mesa.repo, sm, random);
     private final LiderService lideres = new LiderService(mesa.repo, sm, habilidades, random);
     private final PartidaService service = new PartidaService(partidaRepo, mesa.repo, rondaRepo, mazoRepo,
-            sm, habilidades, lideres, jugadorClient, mock(MazoService.class), random);
+            sm, habilidades, lideres, new ResultadoPartidaNotifier(jugadorClient, partidaRepo), mock(MazoService.class), random);
 
     private final AtomicReference<Partida> actual = new AtomicReference<>();
     private Partida p;
@@ -183,7 +183,7 @@ class PartidaEscenariosTest {
         assertThat(p.getEstado()).isEqualTo(EstadoPartida.TERMINADA);
         assertThat(p.getGanadorId()).isEqualTo(J1);
         assertThat(p.getRondas()).hasSize(2);
-        verify(jugadorClient, times(1)).reportMatchResult(J1, J2, J1, false);
+        verify(jugadorClient, times(1)).reportMatchResult(p.getId(), J1, J2, J1, false);
     }
 
     @Test
@@ -232,7 +232,7 @@ class PartidaEscenariosTest {
 
         assertThat(p.getEstado()).isEqualTo(EstadoPartida.TERMINADA);
         assertThat(p.isEmpate()).isTrue();
-        verify(jugadorClient).reportMatchResult(J1, J2, null, true);
+        verify(jugadorClient).reportMatchResult(p.getId(), J1, J2, null, true);
     }
 
     @Test
@@ -387,7 +387,7 @@ class PartidaEscenariosTest {
 
         assertThat(p.getEstado()).isEqualTo(EstadoPartida.TERMINADA);
         assertThat(p.getGanadorId()).isEqualTo(J2);
-        verify(jugadorClient, times(1)).reportMatchResult(J1, J2, J2, false);
+        verify(jugadorClient, times(1)).reportMatchResult(p.getId(), J1, J2, J2, false);
     }
 
     @Test

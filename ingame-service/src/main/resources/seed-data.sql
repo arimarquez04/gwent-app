@@ -26,6 +26,7 @@ DROP TABLE IF EXISTS gw_mazo_carta;
 DROP TABLE IF EXISTS gw_mazo;
 DROP TABLE IF EXISTS gw_carta_jugador;
 DROP TABLE IF EXISTS gw_carta_catalogo;
+DROP TABLE IF EXISTS gw_resultado_partida;
 DROP TABLE IF EXISTS gw_jugador;
 DROP TABLE IF EXISTS gw_user;
 
@@ -64,6 +65,13 @@ CREATE TABLE gw_jugador (
     created_at DATETIME     NULL,
     PRIMARY KEY (user_id),
     UNIQUE KEY uk_jugador_apodo (apodo)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Partidas cuyo resultado ya se sumó a gw_jugador (idempotencia de match-result, DT-11)
+CREATE TABLE gw_resultado_partida (
+    partida_id     BIGINT   NOT NULL,
+    registrado_at  DATETIME NOT NULL,
+    PRIMARY KEY (partida_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ============================================================

@@ -24,7 +24,7 @@ Este archivo centraliza toda la deuda técnica y las limitaciones conocidas del 
 | [DT-08](#dt-08) | `AuthService` en `bff-service` es una clase vacía sin rol | Baja | `bff-service` | `auth-registro-login` |
 | [DT-09](#dt-09) | Registro sin rollback: si `jugador-service` falla, el usuario queda sin perfil | **Media** | `bff-service`, `jugador-service` | `auth-registro-login` |
 | [DT-10](#dt-10) | ~~Partida que termina por `usar-lider` no notifica el resultado~~ (resuelto) | Alta | `ingame-service` | `ingame-ciclo-partida` |
-| [DT-11](#dt-11) | Notificación de resultado best-effort, previa al commit y no idempotente | Media | `ingame-service`, `jugador-service` | `ingame-ciclo-partida` |
+| [DT-11](#dt-11) | ~~Notificación de resultado best-effort, previa al commit y no idempotente~~ (resuelto; el reintento programado espera a DT-13) | Media | `ingame-service`, `jugador-service` | `ingame-ciclo-partida` |
 | [DT-12](#dt-12) | Sin abandono, rendición ni timeout de partida | Media | `ingame-service` | `ingame-ciclo-partida` |
 | [DT-13](#dt-13) | `match-result` y creación de partida aceptan cualquier JWT de jugador | **Alta** (según exposición de red) | `jugador-service`, `ingame-service` | `ingame-ciclo-partida` |
 | [DT-14](#dt-14) | ~~Copias por carta en el mazo sin validar; el catálogo no alcanza para 22 unidades~~ (resuelto; mínimo en 10 hasta ampliar el catálogo) | Alta | `ingame-service` | `ingame-mazos-y-cartas` |
@@ -167,7 +167,12 @@ Este archivo centraliza toda la deuda técnica y las limitaciones conocidas del 
 - **Descripción:** `notificarResultado()` se ejecuta dentro de la transacción de `ingame-service` (antes del commit), captura cualquier excepción con un `log.warn` y no reintenta. El body de `match-result` no incluye `partidaId`, así que `jugador-service` no puede deduplicar reenvíos.
 - **Fuente:** `PartidaService.notificarResultado()`, `JugadorService.reportMatchResult()`
 - **Corrección sugerida:** Incluir `partidaId` y registrar partidas ya contabilizadas; notificar tras el commit (`@TransactionalEventListener(phase = AFTER_COMMIT)`) con reintento o patrón outbox.
-- **Estado:** Conocido. Recuperación manual descrita en `procesos/ingame-ciclo-partida.md` §10.
+- **Estado:** **Resuelto (2026-11-30).** `ResultadoPartidaNotifier` (ingame-service):
+  - **Después del commit:** `alTerminar()` registra una `TransactionSynchronization`; si la transacción se revierte, no se envía nada.
+  - **Idempotente:** el body lleva `partidaId` y jugador-service guarda las partidas contabilizadas en `gw_resultado_partida` (PK `partida_id`); un reenvío se ignora. Sin `partidaId` (clientes anteriores) suma sin deduplicar.
+  - **Reintento:** `Partida.resultadoNotificado` (`null` = anterior al mecanismo, `false` = pendiente, `true` = registrado). Se reintenta cuando un participante consulta esa partida (`getPartida`) o cuando cualquiera de los dos crea una nueva (`createPartida`). No hay job programado: jugador-service exige el JWT del usuario y un job no lo tiene; queda para cuando haya autenticación entre servicios (DT-13).
+  - Tests: `ResultadoPartidaNotifierTest`, `JugadorServiceMatchResultTest` (jugador-service), dos casos en `PartidaServiceTest` y `pendientesDeNotificar` en `RepositoriosJpaTest`.
+  - **Al desplegar:** sin backfill. Las partidas terminadas antes quedan con `resultado_notificado = NULL` y no se reenvían. El orden de despliegue de ingame y jugador-service no importa: cada uno tolera la versión anterior del otro.
 
 ---
 

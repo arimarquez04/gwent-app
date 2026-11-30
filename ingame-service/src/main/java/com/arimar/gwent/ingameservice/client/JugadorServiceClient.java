@@ -20,9 +20,9 @@ public class JugadorServiceClient {
     private final GenericRestInvoker invoker;
     private final RemoteServiceErrorMapper errorMapper;
 
-    public void reportMatchResult(UUID jugadorUnoId, UUID jugadorDosId, UUID ganadorId, boolean empate) {
+    public void reportMatchResult(Long partidaId, UUID jugadorUnoId, UUID jugadorDosId, UUID ganadorId, boolean empate) {
         String url = cfg.getBaseUrl() + cfg.getMatchResultUrl();
-        MatchResultRequest body = new MatchResultRequest(jugadorUnoId, jugadorDosId, ganadorId, empate);
+        MatchResultRequest body = new MatchResultRequest(partidaId, jugadorUnoId, jugadorDosId, ganadorId, empate);
         ServiceCallResponse<Void> response = invoker.exchange(
                 HttpMethod.POST, url, body, java.util.Map.of(),
                 new ParameterizedTypeReference<>() {}
@@ -35,6 +35,7 @@ public class JugadorServiceClient {
 
     @Data
     private static class MatchResultRequest {
+        private final Long partidaId;   // jugador-service deduplica por partida (DT-11)
         private final UUID jugadorUnoId;
         private final UUID jugadorDosId;
         private final UUID ganadorId;

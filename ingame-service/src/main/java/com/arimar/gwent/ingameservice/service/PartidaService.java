@@ -1,6 +1,5 @@
 package com.arimar.gwent.ingameservice.service;
 
-import com.arimar.gwent.ingameservice.client.JugadorServiceClient;
 import com.arimar.gwent.ingameservice.domain.enums.*;
 import com.arimar.gwent.ingameservice.dto.*;
 import com.arimar.gwent.ingameservice.entity.*;
@@ -37,7 +36,7 @@ public class PartidaService {
     private final CartaPartidaStateMachine cartaStateMachine;
     private final HabilidadService habilidadService;
     private final LiderService liderService;
-    private final JugadorServiceClient jugadorClient;
+    private final ResultadoPartidaNotifier notificador;
 
     private final MazoService mazoService;
     private final Random random;
@@ -46,6 +45,10 @@ public class PartidaService {
 
     @Transactional
     public PartidaDTO createPartida(UUID jugadorId, CreatePartidaRequest req) {
+        // DT-11: reintenta resultados pendientes de ambos jugadores antes de que empiecen otra partida
+        notificador.reintentarPendientes(jugadorId);
+        notificador.reintentarPendientes(req.getOponenteId());
+
         if (jugadorId.equals(req.getOponenteId())) {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Cannot create a match against yourself");
         }
@@ -119,6 +122,7 @@ public class PartidaService {
     public PartidaDTO getPartida(UUID jugadorId, Long partidaId) {
         Partida partida = findPartida(partidaId);
         validateJugadorEnPartida(jugadorId, partida);
+        notificador.reintentarSiPendiente(partida); // DT-11: reintento con el JWT del participante
         return buildPartidaDTO(partida, jugadorId);
     }
 
@@ -291,8 +295,9 @@ public class PartidaService {
             partida.setTurnoJugadorId(oponenteId);
         }
 
+        // Si terminó, el resultado se envía a jugador-service después del commit (DT-11)
+        if (partida.getEstado() == EstadoPartida.TERMINADA) notificador.alTerminar(partida);
         partidaRepo.save(partida);
-        if (partida.getEstado() == EstadoPartida.TERMINADA) notificarResultado(partida);
         return buildPartidaDTO(partida, jugadorId);
     }
 
@@ -320,8 +325,9 @@ public class PartidaService {
             partida.setTurnoJugadorId(oponenteId);
         }
 
+        // Si terminó, el resultado se envía a jugador-service después del commit (DT-11)
+        if (partida.getEstado() == EstadoPartida.TERMINADA) notificador.alTerminar(partida);
         partidaRepo.save(partida);
-        if (partida.getEstado() == EstadoPartida.TERMINADA) notificarResultado(partida);
         return buildPartidaDTO(partida, jugadorId);
     }
 
@@ -363,8 +369,9 @@ public class PartidaService {
             partida.setTurnoJugadorId(oponenteId);
         }
 
+        // Si terminó, el resultado se envía a jugador-service después del commit (DT-11)
+        if (partida.getEstado() == EstadoPartida.TERMINADA) notificador.alTerminar(partida);
         partidaRepo.save(partida);
-        if (partida.getEstado() == EstadoPartida.TERMINADA) notificarResultado(partida);
         return buildPartidaDTO(partida, jugadorId);
     }
 
@@ -509,19 +516,6 @@ public class PartidaService {
             return filaRequest;
         }
         return carta.getFila();
-    }
-
-    private void notificarResultado(Partida partida) {
-        try {
-            jugadorClient.reportMatchResult(
-                    partida.getJugadorUnoId(),
-                    partida.getJugadorDosId(),
-                    partida.getGanadorId(),
-                    partida.isEmpate()
-            );
-        } catch (Exception e) {
-            log.warn("Failed to update player stats for match {}: {}", partida.getId(), e.getMessage());
-        }
     }
 
     /** LIDER_DOUBLE_SPIES activo por cualquiera de los dos dobla los espías de ambos campos. */

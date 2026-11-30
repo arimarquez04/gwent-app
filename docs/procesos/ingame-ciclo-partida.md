@@ -241,30 +241,37 @@ flowchart TD
 
 ```mermaid
 sequenceDiagram
-    participant IS as ingame-service<br/>(dentro de @Transactional)
+    participant IS as ingame-service
+    participant N as ResultadoPartidaNotifier
     participant JS as jugador-service
-    participant DBJ as gw_jugador
+    participant DBJ as gw_jugador / gw_resultado_partida
     participant RS as ranking-service
 
-    IS->>IS: partidaRepo.save(TERMINADA)<br/>(aún sin commit)
-    IS->>JS: POST /api/v1/players/match-result<br/>{jugadorUnoId, jugadorDosId, ganadorId, empate}<br/>JWT del jugador que hizo la última acción
-    alt OK
-        JS->>DBJ: +1 victorias/derrotas o +1 empates a ambos
-        JS-->>IS: 204
-    else Falla (4xx, 5xx, timeout)
-        JS--xIS: error
-        IS->>IS: log.warn("Failed to update player stats…")<br/>y sigue
+    IS->>N: alTerminar(partida)<br/>resultadoNotificado = false
+    IS->>IS: save + commit
+    Note over IS,N: si la transacción se revierte, no se envía nada
+    N->>JS: POST /api/v1/players/match-result<br/>{partidaId, jugadorUnoId, jugadorDosId, ganadorId, empate}<br/>(JWT del jugador que hizo la última acción)
+    alt partidaId ya registrado
+        JS-->>N: 204 (se ignora el reenvío)
+    else primera vez
+        JS->>DBJ: +1 victorias/derrotas o empates<br/>+ fila en gw_resultado_partida
+        JS-->>N: 204
     end
-    IS->>IS: commit de la transacción
-    Note over RS,DBJ: Sin evento: el próximo GET /ranking<br/>lee gw_jugador y ya ve el cambio
-    RS->>DBJ: SELECT … ORDER BY (al consultar)
+    N->>IS: marcarResultadoNotificado(id) → true
+    opt jugador-service falla
+        N->>N: log.warn, queda resultadoNotificado = false
+        Note over N: se reintenta en el próximo GET de esa partida<br/>o en el próximo createPartida de cualquiera de los dos
+    end
+    RS->>DBJ: SELECT … ORDER BY (al consultar el ranking)
 ```
 
 *Qué responde:* dónde está el límite de consistencia entre la partida y las estadísticas. Puntos clave para arquitectura:
 
-1. **Best-effort, sin reintento ni registro de pendientes.** Si falla, la partida queda `TERMINADA` pero las estadísticas nunca se actualizan. No hay forma automática de detectarlo ni reprocesarlo.
-2. **La llamada ocurre antes del commit.** Si `jugador-service` actualizó pero luego falla el commit de `ingame-service`, las estadísticas cuentan una partida que en `gw_partida` no terminó.
-3. **No es idempotente.** El body no incluye `partidaId`; `jugador-service` no puede distinguir un reenvío de una partida nueva.
+> **Actualización 2026-11-30 (DT-11):** los puntos 1 a 3 están resueltos. El resultado se envía **después del commit**, con `partidaId`, y jugador-service lo registra una sola vez (`gw_resultado_partida`). Si falla, la partida queda con `resultadoNotificado = false` y se reintenta cuando un participante la consulta o cuando cualquiera de los dos crea otra partida.
+
+1. ~~**Best-effort, sin reintento ni registro de pendientes.**~~ Resuelto.
+2. ~~**La llamada ocurre antes del commit.**~~ Resuelto.
+3. ~~**No es idempotente.**~~ Resuelto.
 4. **Ranking acoplado por base de datos** ([DT-01](../deuda-tecnica.md#dt-01)): consistencia inmediata con `gw_jugador`, pero cualquier cambio de esquema en `jugador-service` rompe `ranking-service`.
 
 ---
@@ -345,10 +352,15 @@ Todos los logs de partida llevan el prefijo `[P-{id}]`, lo que permite reconstru
 | `[P-x] Mulligan completado → EN_CURSO` (INFO) | Inicio real | — |
 | `[P-x] === Ronda n === J1=… pts vs J2=… pts …` (INFO) | Cada resolución | Incluye líderes y flags: base para disputar un resultado. |
 | `[P-x] Partida TERMINADA — …` (INFO) | Fin | — |
-| `Failed to update player stats for match x: …` (WARN) | Falla E9 | **Es la señal de estadísticas perdidas**: conviene alertar sobre este texto. Hasta el 2026-11-30 se escribía en cada partida terminada por un 204 mal interpretado ([DT-18](../deuda-tecnica.md#dt-18), resuelto); los logs anteriores a esa fecha no sirven para detectar pérdidas. |
+| `Failed to update player stats for match x: …` (WARN) | Falla E9 | **Es la señal de estadísticas pendientes**: conviene alertar sobre este texto. Desde DT-11 el resultado no se pierde: queda pendiente (`resultado_notificado = false`) y se reintenta. Un WARN que se repite para la misma partida indica que jugador-service sigue rechazándolo. (Hasta el 2026-11-30 se escribía en cada partida por un 204 mal interpretado, DT-18.) |
 | `Transición de carta inválida: …` (ERROR vía handler genérico) | E8 | Bug de lógica. |
 
-**Recuperación manual de E9** (estadísticas no registradas): con el `partidaId` del WARN, leer `jugador_uno_id`, `jugador_dos_id`, `ganador_id`, `empate` de `gw_partida` y reenviar `POST /api/v1/players/match-result` a `jugador-service` con un JWT válido. Antes, confirmar en `gw_jugador` que no se aplicó ya (el endpoint no es idempotente).
+**Recuperación de E9** (estadísticas no registradas): desde DT-11 es automática; para ver qué queda pendiente:
+```sql
+SELECT id, jugador_uno_id, jugador_dos_id, finished_at FROM gw_partida
+ WHERE estado = 'TERMINADA' AND resultado_notificado = 0;
+```
+Para forzar el reenvío alcanza con que un participante consulte la partida (`GET /api/v1/partidas/{id}`); jugador-service ignora los duplicados.
 
 **Partida trabada** (un jugador abandona): no hay mecanismo en la API. Ambos jugadores quedan bloqueados para crear partidas nuevas (CP-5) hasta que se intervenga la base de datos, por ejemplo marcando la partida `TERMINADA`.
 
@@ -373,7 +385,7 @@ Todos los logs de partida llevan el prefijo `[P-{id}]`, lo que permite reconstru
 | # | Riesgo / hallazgo | Impacto | Fuente | Propuesta |
 |---|---|---|---|---|
 | R1 | ~~Si la partida termina por `usar-lider`, no se notifica a `jugador-service`.~~ **Corregido 2026-11-30**: `usarLider()` ahora llama a `notificarResultado()` igual que `jugarCarta()` y `pasar()`. Mejora pendiente: centralizar la notificación en un único punto para que una acción nueva no repita el olvido. | Era alto; resuelto. | `PartidaService.usarLider()` | [DT-10](../deuda-tecnica.md#dt-10) |
-| R2 | Resultado no garantizado: best-effort, antes del commit, sin idempotencia (§6.3). | Medio | `notificarResultado()`, `JugadorService.reportMatchResult()` | Enviar `partidaId` y deduplicar en `jugador-service`; notificar tras el commit (`@TransactionalEventListener(AFTER_COMMIT)`) con reintento o outbox. [DT-11](../deuda-tecnica.md#dt-11) |
+| R2 | ~~Resultado no garantizado: best-effort, antes del commit, sin idempotencia.~~ **Resuelto 2026-11-30** ([DT-11](../deuda-tecnica.md#dt-11)). Pendiente: reintento programado, que requiere autenticación entre servicios (DT-13). | — | — | — |
 | R3 | Sin abandono, rendición ni timeout. Un jugador inactivo bloquea al otro indefinidamente (CP-5). | Medio | Ausencia en `EstadoPartida` y `PartidaController` | Endpoint `rendirse` y/o expiración por inactividad. [DT-12](../deuda-tecnica.md#dt-12) |
 | R4 | **`POST /api/v1/players/match-result` acepta cualquier JWT válido.** Cualquier jugador autenticado que llegue a `jugador-service` puede sumarse victorias. | **Alto** si el puerto 8082 es alcanzable desde fuera; bajo si solo el BFF está expuesto. | `jugador-service` `SecurityConfig` (`anyRequest().authenticated()`) | Restringir a llamadas de servicio (token de cliente / scope interno) o red privada. [DT-13](../deuda-tecnica.md#dt-13) |
 | R5 | `POST /ingame/v1/partidas` también acepta cualquier JWT: permite crear partidas sin desafío llamando directo a `ingame-service`. | Medio (mismo supuesto de red que R4) | `ingame-service` `SecurityConfig` | Mismo tratamiento que R4. Relacionado con [DT-03](../deuda-tecnica.md#dt-03). |

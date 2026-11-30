@@ -153,6 +153,27 @@ class RepositoriosJpaTest {
     }
 
     @Test
+    @DisplayName("findPendientesDeNotificar y marcarResultadoNotificado (DT-11)")
+    void pendientesDeNotificar() {
+        Mazo m1 = mazo(J1, Faccion.NILFGAARD, EstadoMazo.ACTIVO, false);
+        Mazo m2 = mazo(J2, Faccion.MONSTRUOS, EstadoMazo.ACTIVO, false);
+        Partida pendiente = partida(J1, m1, J2, m2, EstadoPartida.TERMINADA);
+        pendiente.setResultadoNotificado(false);
+        Partida yaEnviada = partida(J2, m2, J1, m1, EstadoPartida.TERMINADA);
+        yaEnviada.setResultadoNotificado(true);
+        partida(J1, m1, J2, m2, EstadoPartida.TERMINADA);              // anterior al mecanismo: null
+        Partida enCurso = partida(J1, m1, J2, m2, EstadoPartida.EN_CURSO);
+        enCurso.setResultadoNotificado(false);
+        em.flush();
+
+        assertThat(partidaRepo.findPendientesDeNotificar(EstadoPartida.TERMINADA, J2)).containsExactly(pendiente);
+
+        assertThat(partidaRepo.marcarResultadoNotificado(pendiente.getId())).isEqualTo(1);
+        em.clear();
+        assertThat(partidaRepo.findPendientesDeNotificar(EstadoPartida.TERMINADA, J1)).isEmpty();
+    }
+
+    @Test
     @DisplayName("Las columnas nuevas (lider_jugador_*, deleted_at) existen en el esquema que genera Hibernate")
     void columnasNuevas() {
         CartaCatalogo lider = new CartaCatalogo();

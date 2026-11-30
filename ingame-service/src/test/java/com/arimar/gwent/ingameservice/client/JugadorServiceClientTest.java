@@ -63,11 +63,12 @@ class JugadorServiceClientTest {
     void llamada() {
         responde(new ServiceCallResponse<>(HttpStatus.OK, GenericResponseDTO.<Void>builder().build(), null));
 
-        client.reportMatchResult(J1, J2, J1, false);
+        client.reportMatchResult(42L, J1, J2, J1, false);
 
         ArgumentCaptor<Object> body = ArgumentCaptor.forClass(Object.class);
         verify(invoker).exchange(eq(HttpMethod.POST), eq(URL), body.capture(), eq(Map.of()), any());
         assertThat(body.getValue())
+                .hasFieldOrPropertyWithValue("partidaId", 42L)
                 .hasFieldOrPropertyWithValue("jugadorUnoId", J1)
                 .hasFieldOrPropertyWithValue("jugadorDosId", J2)
                 .hasFieldOrPropertyWithValue("ganadorId", J1)
@@ -79,7 +80,7 @@ class JugadorServiceClientTest {
     void respuestaOk() {
         responde(new ServiceCallResponse<>(HttpStatus.OK, GenericResponseDTO.<Void>builder().build(), null));
 
-        assertThatCode(() -> client.reportMatchResult(J1, J2, null, true)).doesNotThrowAnyException();
+        assertThatCode(() -> client.reportMatchResult(42L, J1, J2, null, true)).doesNotThrowAnyException();
     }
 
     @Test
@@ -87,7 +88,7 @@ class JugadorServiceClientTest {
     void error4xx() {
         responde(new ServiceCallResponse<>(HttpStatus.NOT_FOUND, null, error(HttpStatus.NOT_FOUND)));
 
-        assertThatThrownBy(() -> client.reportMatchResult(J1, J2, J1, false))
+        assertThatThrownBy(() -> client.reportMatchResult(42L, J1, J2, J1, false))
                 .isInstanceOf(InternalService4xxErrorException.class);
     }
 
@@ -96,7 +97,7 @@ class JugadorServiceClientTest {
     void error5xx() {
         responde(new ServiceCallResponse<>(HttpStatus.SERVICE_UNAVAILABLE, null, error(HttpStatus.SERVICE_UNAVAILABLE)));
 
-        assertThatThrownBy(() -> client.reportMatchResult(J1, J2, J1, false))
+        assertThatThrownBy(() -> client.reportMatchResult(42L, J1, J2, J1, false))
                 .isInstanceOf(InternalService5xxErrorException.class);
     }
 
@@ -107,7 +108,7 @@ class JugadorServiceClientTest {
     void noContentNoEsError() {
         responde(new ServiceCallResponse<>(HttpStatus.NO_CONTENT, null, null));
 
-        assertThatCode(() -> client.reportMatchResult(J1, J2, J1, false)).doesNotThrowAnyException();
+        assertThatCode(() -> client.reportMatchResult(42L, J1, J2, J1, false)).doesNotThrowAnyException();
     }
 
     @Test
@@ -115,6 +116,6 @@ class JugadorServiceClientTest {
     void dosXXConErrorEsError() {
         responde(new ServiceCallResponse<>(HttpStatus.NO_CONTENT, null, error(HttpStatus.NO_CONTENT)));
 
-        assertThatThrownBy(() -> client.reportMatchResult(J1, J2, J1, false)).isInstanceOf(RuntimeException.class);
+        assertThatThrownBy(() -> client.reportMatchResult(42L, J1, J2, J1, false)).isInstanceOf(RuntimeException.class);
     }
 }

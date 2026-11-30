@@ -3,6 +3,7 @@ package com.arimar.gwent.jugadorservice.domain.player;
 import com.arimar.gwent.jugadorservice.dto.MatchResultRequest;
 import com.arimar.gwent.jugadorservice.dto.PlayerProfileDTO;
 import com.arimar.gwent.jugadorservice.dto.UpdatePlayerRequest;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -11,13 +12,16 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.UUID;
 
+@Slf4j
 @Service
 public class JugadorService {
 
     private final JugadorRepository jugadorRepository;
+    private final ResultadoPartidaRepository resultadoRepository;
 
-    public JugadorService(JugadorRepository jugadorRepository) {
+    public JugadorService(JugadorRepository jugadorRepository, ResultadoPartidaRepository resultadoRepository) {
         this.jugadorRepository = jugadorRepository;
+        this.resultadoRepository = resultadoRepository;
     }
 
     public PlayerProfileDTO createProfile(UUID userId, String apodo) {
@@ -58,6 +62,13 @@ public class JugadorService {
 
     @Transactional
     public void reportMatchResult(MatchResultRequest req) {
+        // Idempotente por partida: un reenvío de ingame-service no suma dos veces (DT-11).
+        // Dos envíos simultáneos chocan en la PK de gw_resultado_partida: uno responde 409 y su reintento se ignora acá.
+        if (req.getPartidaId() != null && resultadoRepository.existsById(req.getPartidaId())) {
+            log.info("Resultado de la partida {} ya registrado: se ignora el reenvío", req.getPartidaId());
+            return;
+        }
+
         JugadorEntity j1 = jugadorRepository.findById(req.getJugadorUnoId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                         "Player not found: " + req.getJugadorUnoId()));
@@ -80,6 +91,11 @@ public class JugadorService {
 
         jugadorRepository.save(j1);
         jugadorRepository.save(j2);
+        if (req.getPartidaId() != null) {
+            resultadoRepository.save(new ResultadoPartidaEntity(req.getPartidaId()));
+        }
+        log.info("Resultado registrado: partida={} ganador={} empate={}",
+                req.getPartidaId(), req.getGanadorId(), req.isEmpate());
     }
 
     private PlayerProfileDTO toDTO(JugadorEntity e) {

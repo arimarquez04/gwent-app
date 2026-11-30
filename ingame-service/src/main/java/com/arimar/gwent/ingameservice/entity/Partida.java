@@ -107,6 +107,13 @@ public class Partida {
 
     private LocalDateTime finishedAt;
 
+    /**
+     * Estado del envío del resultado a jugador-service (DT-11): null = partida anterior a este mecanismo (no se
+     * reintenta), false = pendiente, true = registrado. Se pone en false al terminar y en true cuando el envío funciona.
+     */
+    @Column(name = "resultado_notificado")
+    private Boolean resultadoNotificado;
+
     /** Líder con el que juega este participante en esta partida, o null si no tiene. */
     public CartaCatalogo liderDe(UUID jugadorId) {
         return jugadorId.equals(jugadorUnoId) ? liderJugadorUno : liderJugadorDos;

@@ -66,7 +66,7 @@ class PartidaServiceTest {
 
     private PartidaService nuevoServicio(Random random) {
         return new PartidaService(partidaRepo, mesa.repo, rondaRepo, mazoRepo, sm,
-                habilidadService, liderService, jugadorClient, mazoService, random);
+                habilidadService, liderService, new ResultadoPartidaNotifier(jugadorClient, partidaRepo), mazoService, random);
     }
 
     // ==================== helpers ====================
@@ -417,6 +417,15 @@ class PartidaServiceTest {
             service.createPartida(J1, request(m1, m2));
 
             verify(partidaRepo).save(argThat(p -> p.getLiderJugadorUno() == m1.getLider() && p.getLiderJugadorDos() == null));
+        }
+
+        @Test
+        @DisplayName("Antes de crear la partida reintenta los resultados pendientes de ambos jugadores (DT-11)")
+        void reintentaPendientesAlCrear() {
+            service.createPartida(J1, request(mazoCompleto(J1, null), mazoCompleto(J2, null)));
+
+            verify(partidaRepo).findPendientesDeNotificar(EstadoPartida.TERMINADA, J1);
+            verify(partidaRepo).findPendientesDeNotificar(EstadoPartida.TERMINADA, J2);
         }
 
         @Test
@@ -966,7 +975,7 @@ class PartidaServiceTest {
             service.jugarCarta(J1, p.getId(), req(ultima));
 
             assertThat(p.getEstado()).isEqualTo(EstadoPartida.TERMINADA);
-            verify(jugadorClient, times(1)).reportMatchResult(J1, J2, J1, false);
+            verify(jugadorClient, times(1)).reportMatchResult(p.getId(), J1, J2, J1, false);
         }
 
         @Test
@@ -988,7 +997,7 @@ class PartidaServiceTest {
             Partida p = aPuntoDeTerminar();
             CartaPartida ultima = enMano(p, J1, unidad("Última", CUERPO_A_CUERPO, 5));
             doThrow(new RuntimeException("jugador-service caído")).when(jugadorClient)
-                    .reportMatchResult(any(), any(), any(), anyBoolean());
+                    .reportMatchResult(any(), any(), any(), any(), anyBoolean());
 
             PartidaDTO dto = service.jugarCarta(J1, p.getId(), req(ultima));
 
@@ -1003,7 +1012,7 @@ class PartidaServiceTest {
 
             service.pasar(J1, p.getId());
 
-            verify(jugadorClient, times(1)).reportMatchResult(J1, J2, J1, false);
+            verify(jugadorClient, times(1)).reportMatchResult(p.getId(), J1, J2, J1, false);
         }
 
         @Test
@@ -1018,7 +1027,21 @@ class PartidaServiceTest {
             service.usarLider(J1, p.getId(), null);
 
             assertThat(p.getEstado()).isEqualTo(EstadoPartida.TERMINADA);
-            verify(jugadorClient, times(1)).reportMatchResult(J1, J2, J1, false);
+            verify(jugadorClient, times(1)).reportMatchResult(p.getId(), J1, J2, J1, false);
+        }
+
+        @Test
+        @DisplayName("Consultar una partida terminada con el resultado pendiente lo reintenta (DT-11)")
+        void getPartidaReintenta() {
+            Partida p = enJuego();
+            p.setEstado(EstadoPartida.TERMINADA);
+            p.setGanadorId(J2);
+            p.setResultadoNotificado(false);
+
+            service.getPartida(J1, p.getId());
+
+            verify(jugadorClient).reportMatchResult(p.getId(), J1, J2, J2, false);
+            assertThat(p.getResultadoNotificado()).isTrue();
         }
 
         @Test
@@ -1031,7 +1054,7 @@ class PartidaServiceTest {
 
             resolverRonda(p);
 
-            verify(jugadorClient).reportMatchResult(J1, J2, null, true);
+            verify(jugadorClient).reportMatchResult(p.getId(), J1, J2, null, true);
         }
     }
 
