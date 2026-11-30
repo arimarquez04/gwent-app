@@ -64,6 +64,7 @@ public class CartaPartidaStateMachine {
     public void descartar(CartaPartida carta) {
         transicionar(carta, ZonaCarta.CEMENTERIO);
         carta.setFilaEnCampo(null);
+        carta.setTransformado(false); // al cementerio pierde la transformación (DT-19, HA-31)
     }
 
     /**
@@ -73,6 +74,7 @@ public class CartaPartidaStateMachine {
     public void revivirCarta(CartaPartida carta, FilaCarta fila) {
         transicionar(carta, ZonaCarta.CAMPO);
         carta.setFilaEnCampo(fila);
+        carta.setTransformado(false); // AbilityRules: "MEDICO revive Berserker transformado" (DT-19, HA-31)
     }
 
     /**
@@ -90,6 +92,7 @@ public class CartaPartidaStateMachine {
      */
     public void usarInstantaneo(CartaPartida carta) {
         transicionar(carta, ZonaCarta.CEMENTERIO);
+        carta.setTransformado(false);
     }
 
     /**
@@ -110,7 +113,10 @@ public class CartaPartidaStateMachine {
 
     private void transicionar(CartaPartida carta, ZonaCarta destino) {
         ZonaCarta origen = carta.getZona();
-        EnumSet<ZonaCarta> permitidos = TRANSICIONES.getOrDefault(origen, EnumSet.noneOf(ZonaCarta.class));
+        // Map.of() no acepta claves null: una carta sin zona no tiene transiciones permitidas (DT-19, SM-09)
+        EnumSet<ZonaCarta> permitidos = origen == null
+                ? EnumSet.noneOf(ZonaCarta.class)
+                : TRANSICIONES.getOrDefault(origen, EnumSet.noneOf(ZonaCarta.class));
         if (!permitidos.contains(destino)) {
             throw new IllegalStateException(
                     "Transición de carta inválida: %s → %s (cartaPartidaId=%d)"

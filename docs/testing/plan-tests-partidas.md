@@ -6,7 +6,7 @@
 | **Fecha** | 2026-11-30 |
 | **Responsable** | Arielito |
 | **Audiencia** | Quien implemente los tests de `ingame-service` (y del tramo de partidas del BFF) |
-| **Estado** | **Implementado completo (2026-11-30).** `ingame-service`: **338 tests en verde** + 12 `bug-conocido`. `bff-service`: **27 tests en verde** + 1 `bug-conocido`. Los `bug-conocido` fallan a propósito: documentan bugs confirmados sin arreglar (§6). Arreglados durante la implementación y convertidos en regresión: MUSTER (DT-20), slot lateral (DT-21), el 204 de match-result (DT-18) y el líder leído del mazo (DT-15). Pendiente opcional: §7 (`@DataJpaTest`). |
+| **Estado** | **Implementado completo (2026-11-30).** `ingame-service`: **355 tests en verde**. `bff-service`: **28 tests en verde**. Ya no queda ningún `bug-conocido`: todos los bugs de §6 se arreglaron y sus tests quedaron como regresión. La exclusión del tag en los `pom.xml` se mantiene para futuros bugs documentados. Arreglados durante la implementación y convertidos en regresión: MUSTER (DT-20), slot lateral (DT-21), el 204 de match-result (DT-18), el líder leído del mazo (DT-15) y los menores de DT-19. Pendiente opcional: §7 (`@DataJpaTest`). |
 
 ---
 
@@ -551,19 +551,19 @@ Servicios reales (`PartidaService`, `HabilidadService`, `LiderService`, máquina
 
 | Test | Hallazgo | DT |
 |---|---|---|
-| SM-09 ✔ confirmado | Carta con zona `null` → `NullPointerException` en la máquina de estados. | DT-19 |
+| SM-09 ✔ **arreglado** | Carta con zona `null` → `NullPointerException` en la máquina de estados. | DT-19 |
 | HA-40 ✔ **arreglado** | MUSTER con copias en el mazo lanzaba `IllegalStateException` (MAZO → CAMPO no está permitido). Corregido pasando por MANO; el test quedó como regresión. | DT-20 |
-| LS-53 ✔ confirmado | `LIDER_DISCARD_DRAW` con el mismo id dos veces → `IllegalStateException` (500). | DT-19 |
-| LS-63 ✔ confirmado | El Scorch de líder destruye una carta de fuerza 0. | DT-19 |
+| LS-53 ✔ **arreglado** | `LIDER_DISCARD_DRAW` con el mismo id dos veces → `IllegalStateException` (500). | DT-19 |
+| LS-63 ✔ **arreglado** | El Scorch de líder destruye una carta de fuerza 0. | DT-19 |
 | PS-J17 ✔ **arreglado** | Cuerno y Mardroeme como slot lateral quedaban con `filaEnCampo = null` (sin efecto). Corregido usando la fila del request; regresión en PS-J17 a J17d. | DT-21 |
-| PS-D08 ✔ confirmado | Con `LIDER_DOUBLE_SPIES`, el tablero del DTO muestra menos fuerza que la resolución. | DT-19 |
-| PS-M16 ✔ confirmado | Mulligan con `cartaPartidaIds: null` → `NullPointerException`. | DT-19 |
+| PS-D08 ✔ **arreglado** | Con `LIDER_DOUBLE_SPIES`, el tablero del DTO muestra menos fuerza que la resolución. | DT-19 |
+| PS-M16 ✔ **arreglado** | Mulligan con `cartaPartidaIds: null` → `NullPointerException`. | DT-19 |
 | PS-X01 ✔ **arreglado** | El líder se leía del mazo en vivo durante la partida. Ahora se copia a la partida al crearla; regresión PS-X01 a X03, PS-C20, LS-03. | DT-15 |
-| HA-31 ✔ confirmado (nuevo) | Revivir un Berserker transformado no resetea `transformado`, contra lo que dice AbilityRules. | DT-19 |
-| HA-56, HA-57, HA-71 ✔ confirmados | Señuelo sobre clima o slot lateral; Scorch especial sin efecto queda en CAMPO. | DT-19 |
+| HA-31 ✔ **arreglado** | Revivir un Berserker transformado no resetea `transformado`, contra lo que dice AbilityRules. | DT-19 |
+| HA-56, HA-57, HA-71 ✔ **arreglado** | Señuelo sobre clima o slot lateral; Scorch especial sin efecto queda en CAMPO. | DT-19 |
 | JC-04 ✔ **arreglado** | Un 204 de `match-result` se trataba como error (WARN falso en cada partida). Corregido en el cliente; regresión JC-04 y JC-05. | DT-18 |
-| BF-06 ✔ confirmado | `POST /api/v1/partidas` en el BFF responde 500 en lugar de 404: el `@ExceptionHandler(Exception.class)` captura el "recurso no encontrado". Probablemente afecta a cualquier ruta inexistente bajo `/api/**` (no probado). | DT-19 |
-| PC-02, PC-06, PC-07 ✔ confirmados | Errores de validación (`@Valid`) y de body ilegible (enum inválido) devuelven 500 en lugar de 400: el handler no maneja `MethodArgumentNotValidException` ni `HttpMessageNotReadableException`. | DT-19 |
+| BF-06 ✔ **arreglado** | `POST /api/v1/partidas` en el BFF responde 500 en lugar de 404: el `@ExceptionHandler(Exception.class)` captura el "recurso no encontrado". Probablemente afecta a cualquier ruta inexistente bajo `/api/**` (no probado). | DT-19 |
+| PC-02, PC-06, PC-07 ✔ **arreglado** | Errores de validación (`@Valid`) y de body ilegible (enum inválido) devuelven 500 en lugar de 400: el handler no maneja `MethodArgumentNotValidException` ni `HttpMessageNotReadableException`. | DT-19 |
 
 Estos hallazgos salen de leer el código; los tests son la forma de confirmarlos. Si alguno pasa, se quita la marca y se corrige este documento.
 

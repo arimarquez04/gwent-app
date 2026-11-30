@@ -148,6 +148,17 @@ public class HabilidadService {
      */
     private void procesarScorch(CartaPartida cartaJugada, Partida partida,
                                  UUID jugadorId, boolean soloFila) {
+        aplicarScorch(cartaJugada, partida, jugadorId, soloFila);
+        // El Scorch especial se descarta siempre, haya tenido efecto o no (AbilityRules, SCORCH regla 5; DT-19, HA-71).
+        // Las unidades con SCORCH / SCORCH_FILA se quedan en el campo.
+        if (cartaJugada.getCartaCatalogo().getTipo() != TipoCarta.UNIDAD) {
+            cartaStateMachine.descartar(cartaJugada);
+            cartaPartidaRepo.save(cartaJugada);
+        }
+    }
+
+    private void aplicarScorch(CartaPartida cartaJugada, Partida partida,
+                                UUID jugadorId, boolean soloFila) {
         List<CartaPartida> campoJ1 = cartaPartidaRepo
                 .findByPartidaAndJugadorIdAndZona(partida, partida.getJugadorUnoId(), ZonaCarta.CAMPO);
         List<CartaPartida> campoJ2 = cartaPartidaRepo
@@ -197,11 +208,6 @@ public class HabilidadService {
                 aDestruir.stream().map(cp -> cp.getCartaCatalogo().getNombre()).toList());
         aDestruir.forEach(cartaStateMachine::descartar);
         cartaPartidaRepo.saveAll(aDestruir);
-
-        if (cartaJugada.getCartaCatalogo().getTipo() != TipoCarta.UNIDAD) {
-            cartaStateMachine.descartar(cartaJugada);
-            cartaPartidaRepo.save(cartaJugada);
-        }
     }
 
     /** MARDROEME: transforms all BERSERKER cards in the same row. */
@@ -296,6 +302,18 @@ public class HabilidadService {
                                     boolean liderDobleEstaFila, boolean liderMedioClima) {
         return calcularFila(filaUnidades, climaActivo, filaActual, tieneHorn,
                             liderDobleEstaFila, liderMedioClima, false);
+    }
+
+    /**
+     * Igual que la anterior pero aplicando LIDER_DOUBLE_SPIES: el tablero del DTO debe mostrar la misma
+     * fuerza que se usará al resolver la ronda (DT-19, PS-D08).
+     */
+    public int calcularFilaPublica(List<CartaPartida> filaUnidades, Set<FilaCarta> climaActivo,
+                                    FilaCarta filaActual, boolean tieneHorn,
+                                    boolean liderDobleEstaFila, boolean liderMedioClima,
+                                    boolean liderDobleEspias) {
+        return calcularFila(filaUnidades, climaActivo, filaActual, tieneHorn,
+                            liderDobleEstaFila, liderMedioClima, liderDobleEspias);
     }
 
     public boolean tieneHorn(List<CartaPartida> campo, FilaCarta fila) {
@@ -507,5 +525,8 @@ public class HabilidadService {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Target card is not on the field");
         if (carta.getCartaCatalogo().isEsHeroe())
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Cannot target hero cards with DECOY");
+        // Solo unidades: ni climas ni cartas de slot lateral (Cuerno, Mardroeme) (DT-19, HA-56/57)
+        if (carta.getCartaCatalogo().getTipo() != TipoCarta.UNIDAD || carta.isEsSlotLateral())
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "DECOY can only target unit cards");
     }
 }

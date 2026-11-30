@@ -2,6 +2,8 @@ package com.arimar.gwent.ingameservice.entity;
 
 import jakarta.persistence.*;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.ToString;
 
 import java.util.UUID;
 
@@ -16,6 +18,8 @@ public class Ronda {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "partida_id", nullable = false)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
     private Partida partida;
 
     @Column(nullable = false)

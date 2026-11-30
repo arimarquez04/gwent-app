@@ -122,6 +122,9 @@ public class LiderService {
         if (descartarIds == null || descartarIds.size() != 2)
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
                     "descartarIds must contain exactly 2 card IDs");
+        if (descartarIds.get(0).equals(descartarIds.get(1)))   // DT-19, LS-53
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+                    "descartarIds must contain 2 different card IDs");
         List<CartaPartida> mano = cartaPartidaRepo
                 .findByPartidaAndJugadorIdAndZona(partida, jugadorId, ZonaCarta.MANO);
         List<CartaPartida> aDescartar = new ArrayList<>();
@@ -174,6 +177,7 @@ public class LiderService {
         int maxFuerza = candidatos.stream()
                 .mapToInt(cp -> habilidadService.fuerzaEfectivaParaScorch(cp, campoJ1, campoJ2, climaActivo))
                 .max().orElse(0);
+        if (maxFuerza <= 0) return; // mismo control que el Scorch de cartas (DT-19, LS-63)
         List<CartaPartida> aDestruir = candidatos.stream()
                 .filter(cp -> habilidadService.fuerzaEfectivaParaScorch(cp, campoJ1, campoJ2, climaActivo) == maxFuerza)
                 .collect(Collectors.toList());

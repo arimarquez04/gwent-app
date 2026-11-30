@@ -8,7 +8,6 @@ import com.arimar.gwent.common.exception.InternalService4xxErrorException;
 import com.arimar.gwent.common.exception.InternalService5xxErrorException;
 import com.arimar.gwent.common.response.GenericResponseDTO;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
@@ -90,11 +89,8 @@ class PartidaGatewayControllerTest {
         verify(client).usarLider(7L, null);
     }
 
-    // Protege la decisión de que la partida solo se crea al aceptar un desafío (solicitud-service).
-    // Hoy no hay handler para POST /api/v1/partidas y la excepción de "recurso no encontrado" la captura
-    // el @ExceptionHandler(Exception.class) del BFF, que responde 500 en lugar de 404.
+    // Regresión DT-19: antes fallaba (ver docs/deuda-tecnica.md#dt-19).
     @Test
-    @Tag("bug-conocido")
     @DisplayName("BF-06 POST /api/v1/partidas (creación directa) → 404, no está expuesta")
     void creacionNoExpuesta() throws Exception {
         mvc.perform(post(BASE).with(jwt()).contentType(MediaType.APPLICATION_JSON).content("{}"))

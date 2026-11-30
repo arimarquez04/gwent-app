@@ -10,7 +10,6 @@ import com.arimar.gwent.ingameservice.repository.RondaRepository;
 import com.arimar.gwent.ingameservice.support.MesaEnMemoria;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -580,9 +579,9 @@ class PartidaServiceTest {
             assertThatCode(() -> service.mulligan(J1, p.getId(), new MulliganRequest())).doesNotThrowAnyException();
         }
 
+        // Regresión DT-19: antes fallaba (ver docs/deuda-tecnica.md#dt-19).
         @Test
-        @Tag("bug-conocido")
-        @DisplayName("PS-M16 cartaPartidaIds null se trata como lista vacía (hoy: NullPointerException)")
+        @DisplayName("PS-M16 cartaPartidaIds null se trata como lista vacía")
         void listaNull() {
             MulliganRequest r = new MulliganRequest();
             r.setCartaPartidaIds(null);
@@ -1550,9 +1549,8 @@ class PartidaServiceTest {
             assertThat(service.getPartida(J1, p.getId()).getClimaEnCampo()).hasSize(2);
         }
 
-        // buildTableroDTO usa calcularFilaPublica, que siempre pasa liderDobleEspias = false (ver HC-33).
+        // Regresión DT-19: antes fallaba (ver docs/deuda-tecnica.md#dt-19).
         @Test
-        @Tag("bug-conocido")
         @DisplayName("PS-D08 con LIDER_DOUBLE_SPIES activo, la fuerza del tablero coincide con la de la resolución")
         void dobleEspiasEnElTablero() {
             Partida conLider = enJuego(LIDER_DOUBLE_SPIES, null);

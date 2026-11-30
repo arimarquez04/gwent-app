@@ -1,6 +1,13 @@
 package com.arimar.gwent.ingameservice.exception;
 
 import com.arimar.gwent.common.exception.ErrorDTO;
+import com.fasterxml.jackson.databind.exc.InvalidFormatException;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
+import java.util.Arrays;
+import java.util.stream.Collectors;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -51,6 +58,59 @@ public class GlobalExceptionHandler {
                 .serviceOrigin(serviceOrigin)
                 .status(HttpStatus.BAD_REQUEST)
                 .message("Valor inválido '" + ex.getValue() + "' para el parámetro '" + ex.getName() + "'." + allowed)
+                .build();
+    }
+
+    /** Campos @NotNull / @NotBlank del body inválidos (DT-19, PC-02 / PC-06). */
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ErrorDTO validation(MethodArgumentNotValidException ex) {
+        String message = ex.getBindingResult().getFieldErrors().stream()
+                .map(fe -> fe.getField() + ": " + fe.getDefaultMessage())
+                .collect(Collectors.joining(", "));
+        return ErrorDTO.builder()
+                .serviceOrigin(serviceOrigin)
+                .status(HttpStatus.BAD_REQUEST)
+                .message(message.isBlank() ? "Invalid request body" : message)
+                .build();
+    }
+
+    /** Body ilegible: JSON roto o un valor que no existe en un enum (DT-19, PC-07). */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ErrorDTO unreadable(HttpMessageNotReadableException ex) {
+        String message = "Malformed request body";
+        if (ex.getCause() instanceof InvalidFormatException ife
+                && ife.getTargetType() != null && ife.getTargetType().isEnum()) {
+            String campo = ife.getPath().isEmpty() ? "?" : ife.getPath().get(ife.getPath().size() - 1).getFieldName();
+            message = "Valor inválido '" + ife.getValue() + "' para el campo '" + campo + "'. Valores permitidos: "
+                    + Arrays.toString(ife.getTargetType().getEnumConstants());
+        }
+        return ErrorDTO.builder()
+                .serviceOrigin(serviceOrigin)
+                .status(HttpStatus.BAD_REQUEST)
+                .message(message)
+                .build();
+    }
+
+    /** Ruta inexistente: 404 en lugar del 500 del handler genérico. */
+    @ExceptionHandler(NoResourceFoundException.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    public ErrorDTO notFound(NoResourceFoundException ex) {
+        return ErrorDTO.builder()
+                .serviceOrigin(serviceOrigin)
+                .status(HttpStatus.NOT_FOUND)
+                .message("Resource not found: " + ex.getResourcePath())
+                .build();
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    @ResponseStatus(HttpStatus.METHOD_NOT_ALLOWED)
+    public ErrorDTO methodNotAllowed(HttpRequestMethodNotSupportedException ex) {
+        return ErrorDTO.builder()
+                .serviceOrigin(serviceOrigin)
+                .status(HttpStatus.METHOD_NOT_ALLOWED)
+                .message("Method " + ex.getMethod() + " not supported")
                 .build();
     }
 

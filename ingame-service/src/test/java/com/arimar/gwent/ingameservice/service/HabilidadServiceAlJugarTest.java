@@ -9,7 +9,6 @@ import com.arimar.gwent.ingameservice.entity.Partida;
 import com.arimar.gwent.ingameservice.support.MesaEnMemoria;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -287,10 +286,8 @@ class HabilidadServiceAlJugarTest {
             assertThat(copias).allSatisfy(c -> assertThat(c.getZona()).isEqualTo(MAZO));
         }
 
-        // AbilityRules.md, "MEDICO revive Berserker transformado": el flag debe resetearse a false.
-        // Hoy ningún código pone transformado = false, así que el revivido conserva la fuerza transformada.
+        // Regresión DT-19: antes fallaba (ver docs/deuda-tecnica.md#dt-19).
         @Test
-        @Tag("bug-conocido")
         @DisplayName("HA-31 revivir un Berserker transformado lo deja sin transformar")
         void reviveBerserkerSinTransformar() {
             CartaPartida caido = en(J1, berserker("Berserker", CUERPO_A_CUERPO, 4, 14), CEMENTERIO);
@@ -417,10 +414,8 @@ class HabilidadServiceAlJugarTest {
             assertStatus(() -> jugar(senuelo, apuntandoA(objetivo.getId())), UNPROCESSABLE_ENTITY, "Cannot target hero");
         }
 
-        // AbilityRules no lo excluye explícitamente, pero el Señuelo es para "la carta en su propio campo a
-        // recuperar" (una unidad). Hoy acepta un clima y lo devuelve a la mano para volver a jugarlo.
+        // Regresión DT-19: antes fallaba (ver docs/deuda-tecnica.md#dt-19).
         @Test
-        @Tag("bug-conocido")
         @DisplayName("HA-56 apuntar a una carta de clima → 422")
         void climaComoObjetivo() {
             CartaPartida escarcha = enCampo(J1, clima("Escarcha", CUERPO_A_CUERPO), CUERPO_A_CUERPO);
@@ -429,8 +424,8 @@ class HabilidadServiceAlJugarTest {
             assertThat(escarcha.getZona()).isEqualTo(CAMPO);
         }
 
+        // Regresión DT-19: antes fallaba (ver docs/deuda-tecnica.md#dt-19).
         @Test
-        @Tag("bug-conocido")
         @DisplayName("HA-57 apuntar a un Cuerno en el slot lateral → 422")
         void slotLateralComoObjetivo() {
             CartaPartida cuerno = slotLateral(J1, CUERNO_DEL_COMANDANTE, ASEDIO);
@@ -524,10 +519,8 @@ class HabilidadServiceAlJugarTest {
             assertThat(List.of(a, b)).allSatisfy(c -> assertThat(c.getZona()).isEqualTo(CAMPO));
         }
 
-        // AbilityRules, SCORCH regla 5: la carta Scorch se descarta a sí misma (no permanece en campo).
-        // Hoy, si no hay efecto, el return temprano saltea el descarte y queda en CAMPO con fila null.
+        // Regresión DT-19: antes fallaba (ver docs/deuda-tecnica.md#dt-19).
         @Test
-        @Tag("bug-conocido")
         @DisplayName("HA-71 sin efecto, la carta Scorch igual va al cementerio")
         void bajoUmbralSeDescartaIgual() {
             enCampo(J1, unidad("A", CUERPO_A_CUERPO, 4), CUERPO_A_CUERPO);

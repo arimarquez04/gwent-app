@@ -5,7 +5,6 @@ import com.arimar.gwent.ingameservice.domain.enums.ZonaCarta;
 import com.arimar.gwent.ingameservice.entity.CartaPartida;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -145,6 +144,21 @@ class CartaPartidaStateMachineTest {
         }
 
         @Test
+        @DisplayName("SM-10 descartar y usarInstantaneo le quitan la transformación (DT-19, HA-31)")
+        void cementerioQuitaTransformacion() {
+            CartaPartida enCampo = cartaEn(CAMPO, FilaCarta.ASEDIO);
+            enCampo.setTransformado(true);
+            CartaPartida enMano = cartaEn(MANO, null);
+            enMano.setTransformado(true);
+
+            sm.descartar(enCampo);
+            sm.usarInstantaneo(enMano);
+
+            assertThat(enCampo.isTransformado()).isFalse();
+            assertThat(enMano.isTransformado()).isFalse();
+        }
+
+        @Test
         @DisplayName("SM-06 retornarAMano limpia la fila")
         void retornarAManoLimpiaLaFila() {
             CartaPartida carta = cartaEn(CAMPO, FilaCarta.DISTANCIA);
@@ -192,10 +206,8 @@ class CartaPartidaStateMachineTest {
     @DisplayName("Datos inválidos")
     class DatosInvalidos {
 
-        // Hoy falla: TRANSICIONES es un Map.of(), que lanza NullPointerException al consultar una clave null,
-        // así que una carta sin zona termina en NPE en lugar del IllegalStateException con mensaje claro.
+        // Regresión DT-19: antes fallaba (ver docs/deuda-tecnica.md#dt-19).
         @Test
-        @Tag("bug-conocido")
         @DisplayName("SM-09 una carta sin zona lanza IllegalStateException, no NullPointerException")
         void cartaSinZona() {
             CartaPartida carta = cartaEn(MANO, null);

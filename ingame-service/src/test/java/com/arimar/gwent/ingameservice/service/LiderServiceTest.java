@@ -11,7 +11,6 @@ import com.arimar.gwent.ingameservice.entity.Partida;
 import com.arimar.gwent.ingameservice.support.MesaEnMemoria;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -377,10 +376,8 @@ class LiderServiceTest {
             assertThat(enMazo.getZona()).isEqualTo(MAZO);
         }
 
-        // Hoy el mismo id dos veces pasa la validación; la segunda llamada a usarInstantaneo
-        // intenta CEMENTERIO → CEMENTERIO y lanza IllegalStateException (500 en la API).
+        // Regresión DT-19: antes fallaba (ver docs/deuda-tecnica.md#dt-19).
         @Test
-        @Tag("bug-conocido")
         @DisplayName("LS-53 el mismo id dos veces → 422")
         void idRepetido() {
             assertStatus(() -> service.procesarLider(p, J1, descartando(List.of(a.getId(), a.getId()))),
@@ -453,10 +450,8 @@ class LiderServiceTest {
             assertThat(heroe.getZona()).isEqualTo(CAMPO);
         }
 
-        // procesarScorch (cartas) tiene el control maxFuerza <= 0; procesarScorchFila (líder) no.
-        // Con héroe 10 + Señuelo (fuerza 0) en la fila, hoy destruye el Señuelo.
+        // Regresión DT-19: antes fallaba (ver docs/deuda-tecnica.md#dt-19).
         @Test
-        @Tag("bug-conocido")
         @DisplayName("LS-63 no destruye una carta de fuerza 0")
         void noDestruyeFuerzaCero() {
             Partida p = partidaCon(LIDER_SCORCH_CAC);

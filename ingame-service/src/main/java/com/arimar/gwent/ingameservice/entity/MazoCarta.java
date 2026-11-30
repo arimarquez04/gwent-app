@@ -2,6 +2,8 @@ package com.arimar.gwent.ingameservice.entity;
 
 import jakarta.persistence.*;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.ToString;
 
 @Data
 @Entity
@@ -15,6 +17,8 @@ public class MazoCarta {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "mazo_id", nullable = false)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
     private Mazo mazo;
 
     @ManyToOne(fetch = FetchType.LAZY)

@@ -159,7 +159,7 @@ La fila se resuelve antes de llamar a este método:
 | Buen clima: cartas CLIMA eliminadas | `HabilidadService.procesarBuenClima()` |
 | Scorch (ESPECIAL) se descarta a sí mismo | `HabilidadService.procesarScorch()` |
 
-**Efectos secundarios:** limpia `carta.filaEnCampo = null`.
+**Efectos secundarios:** limpia `carta.filaEnCampo = null` y `carta.transformado = false` (un Berserker en el cementerio deja de estar transformado).
 
 ---
 
@@ -169,7 +169,7 @@ La fila se resuelve antes de llamar a este método:
 
 **Cuándo se usa:** habilidad MEDICO — revive una unidad no-héroe del cementerio al campo.
 
-**Efectos secundarios:** establece `carta.filaEnCampo = fila`.
+**Efectos secundarios:** establece `carta.filaEnCampo = fila` y `carta.transformado = false` (AbilityRules: "MEDICO revive Berserker transformado").
 
 **Llamado desde:** `HabilidadService.procesarMedico()`
 
@@ -199,7 +199,7 @@ La fila se resuelve antes de llamar a este método:
 
 > Nota: las cartas instantáneas de juego normal (Buen clima, Scorch ESPECIAL) primero pasan por `CAMPO` via `jugar()` y luego se descartan via `descartar()`. `usarInstantaneo()` se usa cuando el descarte ocurre directamente desde la mano.
 
-**Efectos secundarios:** ninguno.
+**Efectos secundarios:** `carta.transformado = false`.
 
 ---
 

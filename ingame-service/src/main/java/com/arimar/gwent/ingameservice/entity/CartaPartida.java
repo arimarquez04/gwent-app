@@ -4,6 +4,8 @@ import com.arimar.gwent.ingameservice.domain.enums.FilaCarta;
 import com.arimar.gwent.ingameservice.domain.enums.ZonaCarta;
 import jakarta.persistence.*;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.ToString;
 
 import java.util.UUID;
 
@@ -18,6 +20,8 @@ public class CartaPartida {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "partida_id", nullable = false)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
     private Partida partida;
 
     @Column(name = "jugador_id", nullable = false)

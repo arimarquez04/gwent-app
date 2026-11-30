@@ -251,7 +251,7 @@ sequenceDiagram
 |---|---|:---:|:---:|---|---|
 | E1 | Desbloqueo con un id que no existe o con ids repetidos (DC-1, DC-7). | 404 | Sí, corrigiendo la lista | Cliente | No se guardó nada; reenviar sin el id inválido o repetido. |
 | E2 | `nombre` vacío o `faccion` ausente al crear. | 400 (validación `@Valid` del BFF) | Sí | Cliente | Completar los campos. |
-| E2b | `faccion` con un valor que no existe en el enum. El BFF la acepta (la recibe como `String`) e `ingame-service` falla al deserializar el body: el `GlobalExceptionHandler` no maneja `HttpMessageNotReadableException` y responde con el handler genérico. | 500 en `ingame-service`, 502 en el BFF | Sí | Cliente | Usar un valor válido. *Deducido del código, no verificado en ejecución.* Debería ser 400. |
+| E2b | `faccion` con un valor que no existe en el enum. El BFF la acepta (la recibe como `String`) e `ingame-service` falla al deserializar el body. | 400 con los valores permitidos (desde 2026-11-30; antes 500 en ingame y 502 en el BFF, DT-19) | Sí | Cliente | Usar uno de los valores que lista el mensaje. |
 | E3 | Ya hay 3 mazos de esa facción (MZ-3). | 409 | Tras borrar uno | Cliente | Borrar o reutilizar un mazo existente. |
 | E4 | Líder inexistente, no es `LIDER`, de otra facción o no desbloqueado (MZ-5). | 404 / 422 | Sí | Cliente | Elegir otro líder o desbloquearlo. |
 | E5 | Carta inexistente, es un líder, de otra facción o no desbloqueada (MZ-6). | 404 / 422 | Sí | Cliente | El mensaje nombra la carta problemática. |

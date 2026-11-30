@@ -4,6 +4,8 @@ import com.arimar.gwent.ingameservice.domain.enums.EstadoMazo;
 import com.arimar.gwent.ingameservice.domain.enums.Faccion;
 import jakarta.persistence.*;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.ToString;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -38,6 +40,8 @@ public class Mazo {
     private CartaCatalogo lider;
 
     @OneToMany(mappedBy = "mazo", cascade = CascadeType.ALL, orphanRemoval = true)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
     private List<MazoCarta> cartas = new ArrayList<>();
 
     @Column(nullable = false, updatable = false)

@@ -32,7 +32,7 @@ Este archivo centraliza toda la deuda técnica y las limitaciones conocidas del 
 | [DT-16](#dt-16) | Un mazo usado en una partida no se puede borrar (409 genérico) | Media | `ingame-service` | `ingame-mazos-y-cartas` |
 | [DT-17](#dt-17) | Desbloqueo de cartas gratuito y autoservicio | Media | `ingame-service`, `bff-service` | `ingame-mazos-y-cartas` |
 | [DT-18](#dt-18) | ~~`match-result` exitoso (204) se trata como error: WARN falso en cada partida~~ (resuelto) | Media | `ingame-service`, `gwent-commons` | `plan-tests-partidas` |
-| [DT-19](#dt-19) | Bugs menores de habilidades confirmados por tests (Señuelo, Scorch, Médico, máquina de estados) | Baja | `ingame-service` | `plan-tests-partidas` |
+| [DT-19](#dt-19) | ~~Bugs menores de habilidades confirmados por tests (Señuelo, Scorch, Médico, máquina de estados)~~ (resuelto) | Baja | `ingame-service` | `plan-tests-partidas` |
 | [DT-20](#dt-20) | ~~MUSTER con copias en el mazo falla con 500~~ (resuelto) | Alta | `ingame-service` | `plan-tests-partidas` |
 | [DT-21](#dt-21) | ~~Cuerno y Mardroeme como slot lateral quedan sin fila~~ (resuelto) | Alta | `ingame-service` | `plan-tests-partidas` |
 
@@ -286,7 +286,18 @@ Este archivo centraliza toda la deuda técnica y las limitaciones conocidas del 
   - **Infraestructura:** `Partida` y `CartaPartida` usan `@Data` y se referencian mutuamente, así que `toString()` entra en recursión infinita (`StackOverflowError`). Hoy no se loguea ninguna entidad entera, pero bastaría un `log.debug("{}", partida)`. Corrección: `@ToString.Exclude` en `Partida.cartas`, `Partida.rondas` y en las referencias a `partida` (lo mismo para `equals/hashCode`).
 - **Fuente:** `CartaPartidaStateMachine.transicionar()`; `HabilidadService.procesarMedico()`, `validateDecoyTarget()`, `procesarScorch()`.
 - **Corrección sugerida:** Validar zona no nula; resetear `transformado` al revivir (o al descartar); exigir `tipo == UNIDAD` y `!esSlotLateral` en el objetivo del Señuelo; descartar el Scorch especial antes de los `return`.
-- **Estado:** Confirmado por tests (2026-11-30). Se irán sumando los de los bloques siguientes.
+- **Estado:** **Resuelto (2026-11-30).** Todos los ítems de la lista quedaron corregidos y sus tests ya no llevan `@Tag("bug-conocido")`:
+  - SM-09: la máquina de estados trata la zona `null` como "sin transiciones" e informa `null → X`.
+  - HA-31: `descartar`, `usarInstantaneo` y `revivirCarta` ponen `transformado = false`.
+  - HA-56 / HA-57: el Señuelo solo acepta unidades que no sean de slot lateral (422 "DECOY can only target unit cards").
+  - HA-71: el Scorch especial se descarta siempre (`procesarScorch` envuelve a `aplicarScorch`).
+  - LS-53: `LIDER_DISCARD_DRAW` exige 2 ids distintos (422).
+  - LS-63: el Scorch de líder tiene el control `maxFuerza <= 0`.
+  - PS-D08: el tablero del DTO aplica `LIDER_DOUBLE_SPIES` (`PartidaService.dobleEspiasActivo()`, compartido con la resolución).
+  - PS-M16: `cartaPartidaIds: null` equivale a lista vacía.
+  - PC-02 / PC-06 / PC-07: `GlobalExceptionHandler` de ingame responde 400 para `MethodArgumentNotValidException` y `HttpMessageNotReadableException` (con los valores permitidos si es un enum).
+  - BF-06: ingame y BFF responden 404 para `NoResourceFoundException` y 405 para `HttpRequestMethodNotSupportedException`. El BFF también responde 400 a los errores de `@Valid` (antes 500, p. ej. al crear un mazo).
+  - Infraestructura: `@ToString.Exclude` y `@EqualsAndHashCode.Exclude` en las referencias bidireccionales de `Partida`, `CartaPartida`, `Ronda`, `Mazo` y `MazoCarta`.
 
 ---
 

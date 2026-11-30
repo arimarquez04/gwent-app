@@ -9,7 +9,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -97,6 +101,51 @@ public class GlobalExceptionHandler {
                 .serviceOrigin(serviceOrigin)
                 .status(status)
                 .message(ex.getReason() != null ? ex.getReason() : ex.getMessage())
+                .build();
+    }
+
+    /** @Valid de los DTOs del BFF (p. ej. CreateMazoRequest); antes caía en el genérico con 500. */
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ErrorDTO validation(MethodArgumentNotValidException ex) {
+        String message = ex.getBindingResult().getFieldErrors().stream()
+                .map(fe -> fe.getField() + ": " + fe.getDefaultMessage())
+                .collect(Collectors.joining(", "));
+        return ErrorDTO.builder()
+                .serviceOrigin(serviceOrigin)
+                .status(HttpStatus.BAD_REQUEST)
+                .message(message.isBlank() ? "Invalid request body" : message)
+                .build();
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ErrorDTO unreadable(HttpMessageNotReadableException ex) {
+        return ErrorDTO.builder()
+                .serviceOrigin(serviceOrigin)
+                .status(HttpStatus.BAD_REQUEST)
+                .message("Malformed request body")
+                .build();
+    }
+
+    /** Ruta inexistente (p. ej. POST /api/v1/partidas): 404 en lugar de 500 (DT-19, BF-06). */
+    @ExceptionHandler(NoResourceFoundException.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    public ErrorDTO notFound(NoResourceFoundException ex) {
+        return ErrorDTO.builder()
+                .serviceOrigin(serviceOrigin)
+                .status(HttpStatus.NOT_FOUND)
+                .message("Resource not found: " + ex.getResourcePath())
+                .build();
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    @ResponseStatus(HttpStatus.METHOD_NOT_ALLOWED)
+    public ErrorDTO methodNotAllowed(HttpRequestMethodNotSupportedException ex) {
+        return ErrorDTO.builder()
+                .serviceOrigin(serviceOrigin)
+                .status(HttpStatus.METHOD_NOT_ALLOWED)
+                .message("Method " + ex.getMethod() + " not supported")
                 .build();
     }
 

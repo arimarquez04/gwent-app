@@ -7,7 +7,6 @@ import com.arimar.gwent.ingameservice.dto.*;
 import com.arimar.gwent.ingameservice.service.PartidaService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -230,6 +229,21 @@ class PartidaControllerTest {
         }
 
         @Test
+        @DisplayName("PC-16 ruta inexistente → 404 (antes 500)")
+        void rutaInexistente() throws Exception {
+            mvc.perform(get("/ingame/v1/no-existe").with(como(J1)))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.status").value(404));
+        }
+
+        @Test
+        @DisplayName("PC-17 método no soportado (DELETE /partidas/{id}) → 405 (antes 500)")
+        void metodoNoSoportado() throws Exception {
+            mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(BASE + "/5").with(como(J1)))
+                    .andExpect(status().isMethodNotAllowed());
+        }
+
+        @Test
         @DisplayName("PC-12 DataIntegrityViolationException → 409")
         void dataIntegrity() throws Exception {
             when(service.pasar(J1, 5L)).thenThrow(new DataIntegrityViolationException("fk"));
@@ -239,9 +253,8 @@ class PartidaControllerTest {
                     .andExpect(jsonPath("$.message").value("Data integrity violation"));
         }
 
-        // El handler no maneja MethodArgumentNotValidException: la captura @ExceptionHandler(Exception.class).
+        // Regresión DT-19: antes fallaba (ver docs/deuda-tecnica.md#dt-19).
         @Test
-        @Tag("bug-conocido")
         @DisplayName("PC-02 POST /partidas sin campos obligatorios → 400")
         void crearSinCampos() throws Exception {
             mvc.perform(post(BASE).with(como(J1)).contentType(MediaType.APPLICATION_JSON).content("{}"))
@@ -250,35 +263,24 @@ class PartidaControllerTest {
             verifyNoInteractions(service);
         }
 
+        // Regresión DT-19: antes fallaba (ver docs/deuda-tecnica.md#dt-19).
         @Test
-        @Tag("bug-conocido")
         @DisplayName("PC-06 POST /jugar-carta sin cartaPartidaId → 400")
         void jugarSinCarta() throws Exception {
             mvc.perform(post(BASE + "/5/jugar-carta").with(como(J1)).contentType(MediaType.APPLICATION_JSON).content("{}"))
                     .andExpect(status().isBadRequest());
         }
 
-        // HttpMessageNotReadableException (enum inválido o JSON roto) tampoco se maneja.
+        // Regresión DT-19: antes fallaba (ver docs/deuda-tecnica.md#dt-19).
         @Test
-        @Tag("bug-conocido")
         @DisplayName("PC-07 POST /jugar-carta con fila inválida → 400")
         void filaInvalida() throws Exception {
             mvc.perform(post(BASE + "/5/jugar-carta").with(como(J1)).contentType(MediaType.APPLICATION_JSON)
                             .content("""
                                     {"cartaPartidaId":42,"fila":"INVALIDA"}"""))
-                    .andExpect(status().isBadRequest());
-        }
-
-        @Test
-        @DisplayName("Los errores de validación hoy devuelven 500 (comportamiento actual de PC-02/06/07)")
-        void validacionHoyDa500() throws Exception {
-            mvc.perform(post(BASE).with(como(J1)).contentType(MediaType.APPLICATION_JSON).content("{}"))
-                    .andExpect(status().isInternalServerError());
-            mvc.perform(post(BASE + "/5/jugar-carta").with(como(J1)).contentType(MediaType.APPLICATION_JSON)
-                            .content("{\"cartaPartidaId\":42,\"fila\":\"INVALIDA\"}"))
-                    .andExpect(status().isInternalServerError());
-
-            assertThat(mockingDetails(service).getInvocations()).isEmpty();
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("Valores permitidos")))
+                    .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("'fila'")));
         }
     }
 }

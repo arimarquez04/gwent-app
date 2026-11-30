@@ -122,12 +122,15 @@ public class PartidaService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Match is not in mulligan phase");
         }
 
+        // null equivale a "no cambio ninguna" (DT-19, PS-M16)
+        List<Long> idsACambiar = req.getCartaPartidaIds() == null ? List.of() : req.getCartaPartidaIds();
+
         boolean esJugadorUno = jugadorId.equals(partida.getJugadorUnoId());
         if ((esJugadorUno && partida.isJugadorUnoMulligan()) || (!esJugadorUno && partida.isJugadorDosMulligan())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Mulligan already completed");
         }
 
-        if (req.getCartaPartidaIds().size() > MAX_MULLIGAN) {
+        if (idsACambiar.size() > MAX_MULLIGAN) {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
                     "Can swap at most " + MAX_MULLIGAN + " cards during mulligan");
         }
@@ -135,7 +138,7 @@ public class PartidaService {
         List<CartaPartida> mano = cartaPartidaRepo.findByPartidaAndJugadorIdAndZona(partida, jugadorId, ZonaCarta.MANO);
         List<CartaPartida> mazo = cartaPartidaRepo.findByPartidaAndJugadorIdAndZona(partida, jugadorId, ZonaCarta.MAZO);
 
-        for (Long cpId : req.getCartaPartidaIds()) {
+        for (Long cpId : idsACambiar) {
             CartaPartida cartaADevolver = mano.stream()
                     .filter(c -> c.getId().equals(cpId))
                     .findFirst()
@@ -183,7 +186,7 @@ public class PartidaService {
             }
         } else {
             log.info("[P-{}] {} completa mulligan ({} carta(s) intercambiadas)",
-                    partida.getId(), jugadorId, req.getCartaPartidaIds().size());
+                    partida.getId(), jugadorId, idsACambiar.size());
         }
 
         partidaRepo.save(partida);
@@ -392,8 +395,7 @@ public class PartidaService {
         HabilidadCarta liderHabJ2 = getLiderHabilidadSafe(partida, partida.getJugadorDosId());
         boolean liderUsadoJ2 = partida.isLiderUsadoJugadorDos();
 
-        boolean dobleEspias = (liderUsadoJ1 && liderHabJ1 == HabilidadCarta.LIDER_DOUBLE_SPIES)
-                            || (liderUsadoJ2 && liderHabJ2 == HabilidadCarta.LIDER_DOUBLE_SPIES);
+        boolean dobleEspias = dobleEspiasActivo(partida);
 
         int fuerzaJ1 = habilidadService.calcularFuerzaTotal(campoJ1, climaActivo, liderHabJ1, liderUsadoJ1, dobleEspias);
         int fuerzaJ2 = habilidadService.calcularFuerzaTotal(campoJ2, climaActivo, liderHabJ2, liderUsadoJ2, dobleEspias);
@@ -513,6 +515,14 @@ public class PartidaService {
         }
     }
 
+    /** LIDER_DOUBLE_SPIES activo por cualquiera de los dos dobla los espías de ambos campos. */
+    private boolean dobleEspiasActivo(Partida partida) {
+        return (partida.isLiderUsadoJugadorUno()
+                    && getLiderHabilidadSafe(partida, partida.getJugadorUnoId()) == HabilidadCarta.LIDER_DOUBLE_SPIES)
+            || (partida.isLiderUsadoJugadorDos()
+                    && getLiderHabilidadSafe(partida, partida.getJugadorDosId()) == HabilidadCarta.LIDER_DOUBLE_SPIES);
+    }
+
     private HabilidadCarta getLiderHabilidadSafe(Partida partida, UUID jugadorId) {
         CartaCatalogo lider = partida.liderDe(jugadorId);
         return lider != null ? lider.getHabilidad() : HabilidadCarta.NINGUNA;
@@ -619,7 +629,7 @@ public class PartidaService {
         List<CartaPartida> mazo = cartas.stream().filter(c -> c.getZona() == ZonaCarta.MAZO).toList();
         List<CartaPartida> cementerio = cartas.stream().filter(c -> c.getZona() == ZonaCarta.CEMENTERIO).toList();
 
-        TableroDTO tablero = buildTableroDTO(campo, climaActivo, liderHab, liderUsado);
+        TableroDTO tablero = buildTableroDTO(campo, climaActivo, liderHab, liderUsado, dobleEspiasActivo(partida));
         int fuerzaTotal = tablero.getFuerzaCuerpoACuerpo() + tablero.getFuerzaDistancia() + tablero.getFuerzaAsedio();
 
         CartaCatalogo lider = partida.liderDe(jugadorId);
@@ -643,7 +653,7 @@ public class PartidaService {
     }
 
     private TableroDTO buildTableroDTO(List<CartaPartida> campo, Set<FilaCarta> climaActivo,
-                                        HabilidadCarta liderHab, boolean liderUsado) {
+                                        HabilidadCarta liderHab, boolean liderUsado, boolean dobleEspias) {
         HabilidadCarta hab     = liderUsado ? liderHab : HabilidadCarta.NINGUNA;
         boolean dobleCac       = (hab == HabilidadCarta.LIDER_DOUBLE_CAC);
         boolean dobleDistancia = (hab == HabilidadCarta.LIDER_DOUBLE_RANGED);
@@ -659,11 +669,11 @@ public class PartidaService {
                 .distancia(dist.stream().map(CartaPartidaDTO::from).toList())
                 .asedio(asedio.stream().map(CartaPartidaDTO::from).toList())
                 .fuerzaCuerpoACuerpo(habilidadService.calcularFilaPublica(cac,    climaActivo, FilaCarta.CUERPO_A_CUERPO,
-                        habilidadService.tieneHorn(campo, FilaCarta.CUERPO_A_CUERPO), dobleCac,       medioClima))
+                        habilidadService.tieneHorn(campo, FilaCarta.CUERPO_A_CUERPO), dobleCac,       medioClima, dobleEspias))
                 .fuerzaDistancia    (habilidadService.calcularFilaPublica(dist,   climaActivo, FilaCarta.DISTANCIA,
-                        habilidadService.tieneHorn(campo, FilaCarta.DISTANCIA),       dobleDistancia, medioClima))
+                        habilidadService.tieneHorn(campo, FilaCarta.DISTANCIA),       dobleDistancia, medioClima, dobleEspias))
                 .fuerzaAsedio       (habilidadService.calcularFilaPublica(asedio, climaActivo, FilaCarta.ASEDIO,
-                        habilidadService.tieneHorn(campo, FilaCarta.ASEDIO),          dobleAsedio,    medioClima))
+                        habilidadService.tieneHorn(campo, FilaCarta.ASEDIO),          dobleAsedio,    medioClima, dobleEspias))
                 .slotLateralCuerpoACuerpo(slotLateral(campo, FilaCarta.CUERPO_A_CUERPO))
                 .slotLateralDistancia    (slotLateral(campo, FilaCarta.DISTANCIA))
                 .slotLateralAsedio       (slotLateral(campo, FilaCarta.ASEDIO))

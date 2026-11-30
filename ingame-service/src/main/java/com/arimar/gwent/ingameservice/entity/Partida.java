@@ -3,6 +3,8 @@ package com.arimar.gwent.ingameservice.entity;
 import com.arimar.gwent.ingameservice.domain.enums.EstadoPartida;
 import jakarta.persistence.*;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.ToString;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -91,9 +93,13 @@ public class Partida {
     private String cartasReveladasJ2;
 
     @OneToMany(mappedBy = "partida", cascade = CascadeType.ALL)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
     private List<CartaPartida> cartas = new ArrayList<>();
 
     @OneToMany(mappedBy = "partida", cascade = CascadeType.ALL)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
     private List<Ronda> rondas = new ArrayList<>();
 
     @Column(nullable = false, updatable = false)
