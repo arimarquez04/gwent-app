@@ -147,7 +147,7 @@ stateDiagram-v2
 
 | # | Regla | Error |
 |---|---|---|
-| AC-1 | El mazo debe sumar al menos `gwent.mazos.min-unidades` copias de cartas `UNIDAD` (hoy **10**; el valor de diseño es 22). Las `CLIMA` y `ESPECIAL` no cuentan. Además, ninguna carta puede tener más copias de las que el jugador posee hoy. Lo mismo se revalida al crear una partida. | 422 |
+| AC-1 | El mazo debe sumar al menos `gwent.mazos.min-unidades` copias de cartas `UNIDAD` (hoy **22**, el valor de diseño). Las `CLIMA` y `ESPECIAL` no cuentan. Además, ninguna carta puede tener más copias de las que el jugador posee hoy. Lo mismo se revalida al crear una partida. | 422 |
 | AC-2 | El líder no es obligatorio: un mazo sin líder se puede activar y en la partida se comporta como líder `NINGUNA`. | — |
 | AC-3 | Si el jugador ya tiene otro mazo activo de **la misma facción**, ese pasa a `INACTIVO` en la misma transacción. Los mazos activos de otras facciones no cambian. | — |
 
@@ -270,7 +270,7 @@ sequenceDiagram
 |---|---|---|
 | Mazos por jugador y facción | ≤ 3 (activos + inactivos) | `MazoService.MAX_MAZOS_POR_FACCION` |
 | Mazos activos por jugador | 1 por facción (hasta 6) | `setActiveMazo()` |
-| Unidades mínimas para activar y jugar | 10 (configurable; diseño: 22) | `gwent.mazos.min-unidades`, `MazoReglasConfig` |
+| Unidades mínimas para activar y jugar | 22 (configurable) | `gwent.mazos.min-unidades`, `MazoReglasConfig` |
 | Estado inicial del mazo | `INACTIVO` | `createMazo()` |
 | Copias por desbloqueo | +1 por carta y por llamada, hasta `maxCopias` | `CartaJugadorService` |
 | `maxCopias` por defecto | 1 (líderes siempre 1) | `seed-data.sql` |
