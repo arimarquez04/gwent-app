@@ -25,6 +25,9 @@
 .PARAMETER NoBrowser
   No abre el navegador.
 
+.PARAMETER Logs
+  Al terminar, abre otra ventana con los logs de todos los servicios en vivo (scripts\logs.ps1).
+
 .PARAMETER Pause
   Al terminar con un error, espera Enter antes de cerrar la ventana (lo usan los accesos directos).
 
@@ -38,6 +41,7 @@ param(
     [switch]$ReiniciarBase,
     [switch]$Confirmado,
     [switch]$NoBrowser,
+    [switch]$Logs,
     [switch]$Pause
 )
 
@@ -175,7 +179,10 @@ try {
     }
 
     if (-not $NoBrowser) { Start-Process $AppUrl }
-    Write-Host "`nListo: $AppUrl. Logs en $LogDir. Para cerrar: scripts\stop.ps1" -ForegroundColor Green
+    if ($Logs) {
+        Start-Process -FilePath 'powershell.exe' -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$(Join-Path $PSScriptRoot 'logs.ps1')`""
+    }
+    Write-Host "`nListo: $AppUrl. Logs en $LogDir (en vivo: scripts\logs.ps1). Para cerrar: scripts\stop.ps1" -ForegroundColor Green
     if ($Pause) { Start-Sleep -Seconds 3 }
 } catch {
     Stop-WithError "Error inesperado: $($_.Exception.Message)"
