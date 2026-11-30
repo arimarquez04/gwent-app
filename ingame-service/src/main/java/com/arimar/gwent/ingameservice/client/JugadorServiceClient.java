@@ -27,9 +27,20 @@ public class JugadorServiceClient {
                 HttpMethod.POST, url, body, java.util.Map.of(),
                 new ParameterizedTypeReference<>() {}
         );
-        if (!response.isOk()) {
+        if (!esExito(response)) {
             throw errorMapper.toException(cfg.getName(), url, response.httpStatus(), response.error());
         }
+    }
+
+    /**
+     * jugador-service responde 204 sin body, y GenericRestInvoker devuelve entonces ok = null:
+     * isOk() da false aunque la llamada funcionó. Cualquier 2xx sin error es éxito (DT-18).
+     */
+    private static boolean esExito(ServiceCallResponse<?> response) {
+        return response.isOk()
+                || (response.error() == null
+                    && response.httpStatus() != null
+                    && response.httpStatus().is2xxSuccessful());
     }
 
     @Data

@@ -31,7 +31,7 @@ Este archivo centraliza toda la deuda técnica y las limitaciones conocidas del 
 | [DT-15](#dt-15) | Editar el líder de un mazo cambia el líder de la partida en curso | **Alta** | `ingame-service` | `ingame-mazos-y-cartas` |
 | [DT-16](#dt-16) | Un mazo usado en una partida no se puede borrar (409 genérico) | Media | `ingame-service` | `ingame-mazos-y-cartas` |
 | [DT-17](#dt-17) | Desbloqueo de cartas gratuito y autoservicio | Media | `ingame-service`, `bff-service` | `ingame-mazos-y-cartas` |
-| [DT-18](#dt-18) | `match-result` exitoso (204) se trata como error: WARN falso en cada partida | Media | `ingame-service`, `gwent-commons` | `plan-tests-partidas` |
+| [DT-18](#dt-18) | ~~`match-result` exitoso (204) se trata como error: WARN falso en cada partida~~ (resuelto) | Media | `ingame-service`, `gwent-commons` | `plan-tests-partidas` |
 | [DT-19](#dt-19) | Bugs menores de habilidades confirmados por tests (Señuelo, Scorch, Médico, máquina de estados) | Baja | `ingame-service` | `plan-tests-partidas` |
 | [DT-20](#dt-20) | ~~MUSTER con copias en el mazo falla con 500~~ (resuelto) | Alta | `ingame-service` | `plan-tests-partidas` |
 | [DT-21](#dt-21) | ~~Cuerno y Mardroeme como slot lateral quedan sin fila~~ (resuelto) | Alta | `ingame-service` | `plan-tests-partidas` |
@@ -251,7 +251,9 @@ Este archivo centraliza toda la deuda técnica y las limitaciones conocidas del 
 - **Descripción:** `jugador-service` responde `204 No Content` a `POST /api/v1/players/match-result`. `GenericRestInvokerImpl` devuelve `ServiceCallResponse(204, ok = null, error = null)` para un 204, y `isOk()` es `ok != null`, así que da `false`. `JugadorServiceClient.reportMatchResult()` interpreta eso como error y lanza la excepción de `errorMapper`. `PartidaService.notificarResultado()` la captura y escribe `Failed to update player stats for match …` en **cada** partida terminada, aunque la actualización haya funcionado. Así no se puede distinguir un fallo real de uno falso.
 - **Fuente:** `gwent-commons/.../invoker/GenericRestInvokerImpl.java` (rama `status == NO_CONTENT`), `ServiceCallResponse.isOk()`, `ingame-service/.../client/JugadorServiceClient.java`.
 - **Corrección sugerida:** En el cliente, considerar éxito cualquier `httpStatus().is2xxSuccessful()` sin `error`. O, en commons, que `isOk()` sea `error == null && httpStatus.is2xxSuccessful()` (afecta a todos los servicios: revisar otros endpoints 204, como `DELETE` de mazos desde el BFF).
-- **Estado:** Confirmado por el test JC-04 (2026-11-30), sin arreglar.
+- **Estado:** **Resuelto en `ingame-service` (2026-11-30).** `JugadorServiceClient` considera éxito cualquier 2xx sin `ErrorDTO`. Regresión: JC-04 (204 no es error) y JC-05 (2xx con `ErrorDTO` sí es error). No se tocó `gwent-commons`.
+- **Mismo patrón en el BFF (resuelto 2026-11-30):** `bff-service` `IngameServiceClient.deleteMazo()` llamaba a `DELETE /ingame/v1/players/me/mazos/{id}` (204) con el mismo control. Confirmado por test: borrar un mazo desde el BFF respondía **500 aunque el mazo se borraba**. Corregido igual; tests en `IngameServiceClientMazoTest` (204 OK, 404, 409, 503 y 2xx con `ErrorDTO`).
+- **Queda en `gwent-commons`:** `RemoteServiceErrorMapperImpl`, para un status que no es 4xx ni 5xx, crea `RemoteServiceCommunicationException` leyendo `error.getMessage()`; si `error` es `null` (un 2xx o 3xx sin body) lanza `NullPointerException` en vez de la excepción esperada. Hoy ningún cliente del repo llega ahí con un 2xx, pero cualquier cliente nuevo de un endpoint 204 que use solo `isOk()` lo va a reproducir. Corrección sugerida en commons: `isOk()` como `error == null && httpStatus.is2xxSuccessful()` y tolerar `error == null` en el mapper.
 
 ---
 

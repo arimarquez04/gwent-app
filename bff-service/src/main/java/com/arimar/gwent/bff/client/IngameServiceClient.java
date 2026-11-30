@@ -144,7 +144,12 @@ public class IngameServiceClient {
                 HttpMethod.DELETE, url, null, Map.of(),
                 new ParameterizedTypeReference<>() {}
         );
-        if (!response.isOk()) {
+        // ingame responde 204 sin body: GenericRestInvoker devuelve ok = null e isOk() da false (DT-18).
+        boolean exito = response.isOk()
+                || (response.error() == null
+                    && response.httpStatus() != null
+                    && response.httpStatus().is2xxSuccessful());
+        if (!exito) {
             throw errorMapper.toException(cfg.getName(), url, response.httpStatus(), response.error());
         }
     }

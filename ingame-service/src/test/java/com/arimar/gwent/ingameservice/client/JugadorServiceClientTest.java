@@ -9,7 +9,6 @@ import com.arimar.gwent.communication.invoker.GenericRestInvoker;
 import com.arimar.gwent.communication.invoker.ServiceCallResponse;
 import com.arimar.gwent.ingameservice.client.config.JugadorServiceConfig;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpMethod;
@@ -101,15 +100,21 @@ class JugadorServiceClientTest {
                 .isInstanceOf(InternalService5xxErrorException.class);
     }
 
-    // jugador-service responde 204 sin body. GenericRestInvokerImpl arma ServiceCallResponse(204, null, null),
-    // isOk() es "ok != null" → false, y el cliente lanza RemoteServiceCommunicationException aunque la
-    // actualización haya funcionado. PartidaService la captura y escribe el WARN en cada partida (DT-18).
+    // Regresión DT-18: GenericRestInvokerImpl arma ServiceCallResponse(204, null, null) para un 204, isOk() da false
+    // y antes el cliente lanzaba aunque la actualización hubiera funcionado (WARN falso en cada partida).
     @Test
-    @Tag("bug-conocido")
     @DisplayName("JC-04 un 204 de jugador-service no se trata como error")
     void noContentNoEsError() {
         responde(new ServiceCallResponse<>(HttpStatus.NO_CONTENT, null, null));
 
         assertThatCode(() -> client.reportMatchResult(J1, J2, J1, false)).doesNotThrowAnyException();
+    }
+
+    @Test
+    @DisplayName("JC-05 un 2xx sin ok pero con ErrorDTO sigue siendo error")
+    void dosXXConErrorEsError() {
+        responde(new ServiceCallResponse<>(HttpStatus.NO_CONTENT, null, error(HttpStatus.NO_CONTENT)));
+
+        assertThatThrownBy(() -> client.reportMatchResult(J1, J2, J1, false)).isInstanceOf(RuntimeException.class);
     }
 }
