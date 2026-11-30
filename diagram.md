@@ -434,6 +434,8 @@ sequenceDiagram
 
 **Acción:** Se crea una partida entre dos jugadores con mazos activos. Se reparten 10 cartas aleatorias a cada uno. Si algún jugador tiene el líder `LIDER_CANCEL_LEADER` (Emhyr: El Blanco Llama), ambos líderes quedan bloqueados permanentemente al instante.
 
+> En el flujo normal este endpoint lo invoca **solicitud-service** al aceptar un desafío (ver secciones 23-25). Los tres campos del body los provee solicitud-service con los datos de ambos jugadores.
+
 ```
 POST /ingame/v1/partidas
 Authorization: Bearer <token>
@@ -458,6 +460,14 @@ sequenceDiagram
         alt Mazo no pertenece al oponente o no ACTIVO
             IS-->>C: 404 / 422
         else OK
+            IS->>DB: findActiveByJugadorId(TERMINADA, jugadorId)
+            alt Jugador ya tiene partida activa
+                IS-->>C: 409 You already have an active match
+            else OK
+                IS->>DB: findActiveByJugadorId(TERMINADA, oponenteId)
+                alt Oponente ya tiene partida activa
+                    IS-->>C: 409 Opponent already has an active match
+                else OK
             IS->>DB: INSERT gw_partida (estado=MULLIGAN, vidas=2/2, turno=aleatorio)
             IS->>IS: Para cada jugador: expandir MazoCarta (cantidad→N instancias)<br/>Shuffle, primeras 10 → MANO, resto → MAZO
             IS->>DB: INSERT gw_carta_partida (N registros por jugador)
@@ -467,6 +477,8 @@ sequenceDiagram
             end
             DB-->>IS: ok
             IS-->>C: 201 GenericResponseDTO { PartidaDTO }
+                end
+            end
         end
     end
 ```
@@ -847,4 +859,385 @@ logging:
 logging:
   level:
     com.arimar.gwent.ingameservice.service: INFO
+```
+
+---
+
+## 20. Ranking — Leaderboard global
+
+**Acción:** El usuario autenticado consulta el top N de jugadores ordenados por victorias.
+
+```
+GET /api/v1/ranking/leaderboard?top=N
+Authorization: Bearer <token>
+```
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as Cliente
+    participant BFF as BFF :8080
+    participant RS as ranking-service :8084
+    participant DB as MySQL (gw_jugador, read-only)
+
+    C->>BFF: GET /api/v1/ranking/leaderboard?top=10
+    BFF->>BFF: Valida JWT
+    BFF->>RS: GET /ranking/v1/leaderboard?top=10<br/>(Bearer propagado por AuthForwardingInterceptor)
+    RS->>RS: Valida JWT
+    RS->>RS: clamp top → [1, 100]
+    RS->>DB: SELECT * FROM gw_jugador<br/>ORDER BY victories DESC, nivel DESC, created_at ASC<br/>LIMIT 10
+    DB-->>RS: List<JugadorRankingEntity>
+    RS->>RS: toDTO() — calcula posicion, totalPartidas, tasaVictorias
+    RS->>RS: INFO "Leaderboard solicitado: top=10 → 10 jugadores devueltos"
+    RS-->>BFF: GenericResponseDTO { List<RankingEntryDTO> }
+    BFF-->>C: GenericResponseDTO { List<RankingEntryDTO> }
+```
+
+**Criterio de ordenación:** `victorias DESC` → `nivel DESC` → `createdAt ASC`
+
+**Errores posibles:**
+- `401 Unauthorized` — sin JWT o expirado
+
+---
+
+## 21. Ranking — Mi posición
+
+**Acción:** El jugador autenticado consulta su puesto exacto en el ranking global.
+
+```
+GET /api/v1/ranking/me
+Authorization: Bearer <token>
+```
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as Cliente
+    participant BFF as BFF :8080
+    participant RS as ranking-service :8084
+    participant DB as MySQL (gw_jugador, read-only)
+
+    C->>BFF: GET /api/v1/ranking/me
+    BFF->>BFF: Valida JWT
+    BFF->>RS: GET /ranking/v1/players/me (Bearer propagado)
+    RS->>RS: Valida JWT → extrae userId
+    RS->>DB: SELECT * FROM gw_jugador<br/>ORDER BY victories DESC, nivel DESC, created_at ASC
+    DB-->>RS: List<JugadorRankingEntity> (todos los jugadores)
+    RS->>RS: Busca userId en la lista → posicion = índice + 1
+    RS->>RS: INFO "Rango de {apodo}: posicion=X de Y jugadores — V:.. D:.. E:.. tasa:.."
+
+    alt Jugador encontrado
+        RS-->>BFF: GenericResponseDTO { RankingEntryDTO }
+        BFF-->>C: GenericResponseDTO { RankingEntryDTO }
+    else Jugador no encontrado en gw_jugador
+        RS->>RS: WARN "Jugador {uuid} no encontrado en el ranking"
+        RS-->>BFF: 404 Player not found in ranking
+        BFF-->>C: 404 ErrorDTO
+    end
+```
+
+**Errores posibles:**
+- `401 Unauthorized` — sin JWT o expirado
+- `404 Not Found` — el userId del token no tiene perfil en `gw_jugador`
+
+---
+
+## 22. Arquitectura de servicios — estado actual
+
+```mermaid
+graph LR
+    C[Cliente / Frontend]
+
+    subgraph "Público :8080"
+        BFF[BFF Service]
+    end
+
+    subgraph "Internos"
+        AUTH[auth-service :8085\nJWT RS256]
+        JS[jugador-service :8082\nPerfiles + stats]
+        IS[ingame-service :8083\nPartidas + habilidades]
+        RS[ranking-service :8084\ngw_jugador read-only]
+        SS[solicitud-service :8086\nDesafíos]
+    end
+
+    DB[(MySQL\ngwent)]
+
+    C -->|REST /api/**| BFF
+    BFF -->|register / login| AUTH
+    BFF -->|perfil jugador| JS
+    BFF -->|cartas / mazos / partidas / lideres| IS
+    BFF -->|leaderboard / mi posicion| RS
+    BFF -->|desafios| SS
+
+    AUTH --> DB
+    JS --> DB
+    IS --> DB
+    RS -.->|solo lectura| DB
+    SS --> DB
+
+    IS -->|POST match-result al terminar| JS
+    SS -->|POST crear partida al aceptar| IS
+```
+
+---
+
+## 23. Enviar desafío
+
+**Acción:** El jugador A desafía al jugador B eligiendo su mazo activo.
+
+```
+POST /api/v1/solicitudes
+Authorization: Bearer <token>
+Body: { "oponenteId": "uuid-B", "mazoId": 5 }
+```
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant A as Jugador A (Cliente)
+    participant BFF as BFF :8080
+    participant SS as solicitud-service :8086
+    participant JS as jugador-service :8082
+    participant IS as ingame-service :8083
+    participant DB as MySQL (gw_solicitud)
+
+    A->>BFF: POST /api/v1/solicitudes { oponenteId: B, mazoId: 5 }
+    BFF->>BFF: Valida JWT → extrae creadorId (A)
+    BFF->>SS: POST /solicitud/v1/solicitudes (Bearer de A propagado)
+    SS->>SS: Valida JWT → extrae creadorId
+    SS->>SS: Valida que creadorId ≠ oponenteId
+
+    SS->>JS: GET /api/v1/players/B (Bearer de A propagado)
+    alt Oponente no tiene perfil registrado
+        JS-->>SS: 404 Not Found
+        SS-->>BFF: 404 ErrorDTO
+        BFF-->>A: 404 ErrorDTO
+    else Oponente existe
+        JS-->>SS: 200 PlayerProfileDTO
+    end
+
+    SS->>IS: GET /ingame/v1/players/me/mazos/5<br/>(Bearer de A → ingame-service ve al actor A)
+    alt Mazo no existe o no pertenece a A
+        IS-->>SS: 404 Not Found
+        SS-->>BFF: 404 ErrorDTO
+        BFF-->>A: 404 ErrorDTO
+    else Mazo existe pero no está ACTIVO
+        IS-->>SS: MazoDTO { estado: "INACTIVO" }
+        SS-->>BFF: 422 El mazo seleccionado no está activo
+        BFF-->>A: 422 ErrorDTO
+    else Mazo válido (ACTIVO y pertenece a A)
+        IS-->>SS: MazoDTO { id: 5, estado: "ACTIVO" }
+        SS->>DB: INSERT gw_solicitud (creador=A, oponente=B, mazo=5, estado=PENDIENTE)
+        DB-->>SS: SolicitudEntity
+        SS-->>BFF: GenericResponseDTO { SolicitudDTO (estado=PENDIENTE) }
+        BFF-->>A: 201 GenericResponseDTO { SolicitudDTO }
+    end
+```
+
+**Errores posibles:**
+- `400 Bad Request` — el oponente eres tú mismo
+- `404 Not Found` — el oponente no tiene perfil, o el mazo no existe / no te pertenece
+- `422 Unprocessable Entity` — el mazo existe pero no está activo
+
+---
+
+## 24. Aceptar desafío
+
+**Acción:** El jugador B acepta el desafío eligiendo su mazo activo. solicitud-service orquesta la creación de la partida en ingame-service.
+
+```
+POST /api/v1/solicitudes/{id}/aceptar
+Authorization: Bearer <token>
+Body: { "mazoId": 8 }
+```
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant B as Jugador B (Cliente)
+    participant BFF as BFF :8080
+    participant SS as solicitud-service :8086
+    participant IS as ingame-service :8083
+    participant DBS as MySQL (gw_solicitud)
+    participant DBI as MySQL (gw_partida)
+
+    B->>BFF: POST /api/v1/solicitudes/{id}/aceptar { mazoId: 8 }
+    BFF->>BFF: Valida JWT → extrae oponenteId (B)
+    BFF->>SS: POST /solicitud/v1/solicitudes/{id}/aceptar (Bearer de B propagado)
+    SS->>SS: Valida JWT → extrae oponenteId
+    SS->>DBS: SELECT gw_solicitud WHERE id=?
+    DBS-->>SS: Solicitud (creador=A, oponente=B, mazo=5, estado=PENDIENTE)
+
+    SS->>SS: Valida: oponenteId == B
+    SS->>SS: Valida: estado == PENDIENTE
+
+    SS->>IS: GET /ingame/v1/players/me/mazos/8<br/>(Bearer de B → ingame-service ve al actor B)
+    alt Mazo no existe o no pertenece a B
+        IS-->>SS: 404 Not Found
+        SS-->>BFF: 404 ErrorDTO
+        BFF-->>B: 404 ErrorDTO
+    else Mazo existe pero no está ACTIVO
+        IS-->>SS: MazoDTO { estado: "INACTIVO" }
+        SS-->>BFF: 422 El mazo seleccionado no está activo
+        BFF-->>B: 422 ErrorDTO
+    else Mazo válido (ACTIVO y pertenece a B)
+        IS-->>SS: MazoDTO { id: 8, estado: "ACTIVO" }
+    end
+
+    note over SS: B es jugador 1 (actor del JWT propagado)<br/>A es el oponente con mazoCreadorId
+    SS->>IS: POST /ingame/v1/partidas<br/>{ oponenteId: A, mazoId: 8, mazoOponenteId: 5 }<br/>Authorization: Bearer <token de B>
+    IS->>IS: Valida JWT → actor = B (jugador 1)
+    IS->>DBI: INSERT gw_partida (jugador1=B, jugador2=A, estado=MULLIGAN)
+    IS->>DBI: INSERT gw_carta_partida (10 cartas por jugador)
+    DBI-->>IS: PartidaDTO { id: 42, estado: MULLIGAN }
+    IS-->>SS: GenericResponseDTO { PartidaDTO }
+
+    SS->>DBS: UPDATE gw_solicitud (mazoOponente=8, partidaId=42, estado=ACEPTADA)
+    DBS-->>SS: ok
+    SS-->>BFF: GenericResponseDTO { SolicitudDTO (estado=ACEPTADA, partidaId=42) }
+    BFF-->>B: GenericResponseDTO { SolicitudDTO }
+
+    note over B: B obtiene partidaId=42 → puede continuar con mulligan
+```
+
+**Errores posibles:**
+- `403 Forbidden` — no eres el oponente de esta solicitud
+- `404 Not Found` — solicitud no encontrada, o el mazo no existe / no te pertenece
+- `409 Conflict` — la solicitud no está en estado PENDIENTE
+- `422 Unprocessable Entity` — el mazo de B existe pero no está activo
+- Errores de ingame-service propagados (ej. jugador ya tiene partida activa)
+
+---
+
+## 25. Rechazar o cancelar desafío
+
+**Acción:** El oponente rechaza el desafío, o el creador lo cancela mientras está PENDIENTE.
+
+```
+POST /api/v1/solicitudes/{id}/rechazar    ← solo el oponente
+POST /api/v1/solicitudes/{id}/cancelar   ← solo el creador
+```
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as Cliente (A o B)
+    participant BFF as BFF :8080
+    participant SS as solicitud-service :8086
+    participant DB as MySQL (gw_solicitud)
+
+    C->>BFF: POST /api/v1/solicitudes/{id}/rechazar  (o /cancelar)
+    BFF->>BFF: Valida JWT
+    BFF->>SS: POST /solicitud/v1/solicitudes/{id}/rechazar  (Bearer propagado)
+    SS->>SS: Valida JWT → extrae userId
+    SS->>DB: SELECT gw_solicitud WHERE id=?
+    DB-->>SS: Solicitud
+
+    alt /rechazar
+        SS->>SS: Valida: userId == jugadorOponenteId
+        SS->>SS: Valida: estado == PENDIENTE
+        SS->>DB: UPDATE estado = RECHAZADA
+    else /cancelar
+        SS->>SS: Valida: userId == jugadorCreadorId
+        SS->>SS: Valida: estado == PENDIENTE
+        SS->>DB: UPDATE estado = CANCELADA
+    end
+
+    DB-->>SS: ok
+    SS-->>BFF: GenericResponseDTO { SolicitudDTO (estado=RECHAZADA|CANCELADA) }
+    BFF-->>C: GenericResponseDTO { SolicitudDTO }
+```
+
+**Errores posibles:**
+- `403 Forbidden` — no tienes permiso para esta operación
+- `404 Not Found` — solicitud no encontrada
+- `409 Conflict` — la solicitud ya no está en estado PENDIENTE
+
+---
+
+## 26. Notificaciones en tiempo real (pendiente)
+
+> **Estado:** Diseñado, pendiente de implementar como `notification-service` (puerto 8087). Ver README sección 8 para el diseño completo.
+
+### Arquitectura con notification-service
+
+```mermaid
+graph LR
+    C[Cliente / Frontend]
+
+    subgraph "Público :8080"
+        BFF[BFF Service]
+    end
+
+    subgraph "Internos"
+        AUTH[auth-service :8085]
+        JS[jugador-service :8082]
+        IS[ingame-service :8083]
+        RS[ranking-service :8084]
+        SS[solicitud-service :8086]
+        NS[notification-service :8087\nSSE / WebSocket]
+    end
+
+    DB[(MySQL\ngwent)]
+
+    C -->|REST /api/**| BFF
+    C -->|SSE GET /api/v1/notifications/stream| BFF
+    BFF --> AUTH
+    BFF --> JS
+    BFF --> IS
+    BFF --> RS
+    BFF --> SS
+    BFF -.->|proxy SSE| NS
+
+    AUTH --> DB
+    JS --> DB
+    IS --> DB
+    RS -.->|solo lectura| DB
+    SS --> DB
+
+    IS -->|POST match-result| JS
+    SS -->|POST crear partida| IS
+    IS -->|POST /notifications/v1/notify| NS
+```
+
+### Flujo propuesto: A juega una carta → B recibe notificación
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant A as Jugador A
+    participant BFF as BFF :8080
+    participant IS as ingame-service :8083
+    participant NS as notification-service :8087
+    participant B as Jugador B
+
+    note over B,BFF: B mantiene conexión SSE abierta<br/>GET /api/v1/notifications/stream (JWT)
+
+    A->>BFF: POST /api/v1/partidas/{id}/jugar-carta
+    BFF->>IS: POST /ingame/v1/partidas/{id}/jugar-carta
+    IS->>IS: Procesa jugada, cambia turno, persiste estado
+    IS->>NS: POST /notifications/v1/notify<br/>{ tipo: "CARTA_JUGADA", partidaId: 42, destinatarioId: B }
+    note over IS,NS: Best-effort — no interrumpe la jugada si NS no responde
+    NS->>NS: Busca conexión SSE activa de B
+    NS-->>B: SSE event: { tipo: "CARTA_JUGADA", partidaId: 42 }
+    IS-->>BFF: PartidaDTO
+    BFF-->>A: GenericResponseDTO { PartidaDTO }
+
+    B->>BFF: GET /api/v1/partidas/42
+    BFF-->>B: GenericResponseDTO { PartidaDTO actualizado }
+```
+
+### Eventos y destinatarios
+
+```mermaid
+graph TD
+    IS[ingame-service]
+
+    IS -->|MULLIGAN_COMPLETADO| AB1[Ambos jugadores]
+    IS -->|CARTA_JUGADA| OP1[Oponente del que jugó]
+    IS -->|TURNO_CAMBIADO| OP2[Jugador que recibe el turno]
+    IS -->|JUGADOR_PASO| OP3[Oponente del que pasó]
+    IS -->|LIDER_USADO| OP4[Oponente]
+    IS -->|RONDA_RESUELTA| AB2[Ambos jugadores]
+    IS -->|PARTIDA_TERMINADA| AB3[Ambos jugadores]
 ```

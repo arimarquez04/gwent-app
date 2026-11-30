@@ -1,15 +1,12 @@
 package com.arimar.gwent.bff.controller;
 
 import com.arimar.gwent.bff.client.IngameServiceClient;
-import com.arimar.gwent.bff.dto.ingame.CreatePartidaRequest;
 import com.arimar.gwent.bff.dto.ingame.JugarCartaRequest;
 import com.arimar.gwent.bff.dto.ingame.MulliganRequest;
 import com.arimar.gwent.bff.dto.ingame.PartidaDTO;
 import com.arimar.gwent.bff.dto.ingame.UsarLiderRequest;
 import com.arimar.gwent.common.response.GenericResponseDTO;
-import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -18,12 +15,6 @@ import org.springframework.web.bind.annotation.*;
 public class PartidaGatewayController {
 
     private final IngameServiceClient ingameClient;
-
-    @PostMapping
-    @ResponseStatus(HttpStatus.CREATED)
-    public GenericResponseDTO<PartidaDTO> createPartida(@Valid @RequestBody CreatePartidaRequest request) {
-        return ingameClient.createPartida(request);
-    }
 
     @GetMapping("/{id}")
     public GenericResponseDTO<PartidaDTO> getPartida(@PathVariable Long id) {

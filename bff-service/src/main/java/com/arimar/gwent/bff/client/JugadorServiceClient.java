@@ -87,6 +87,14 @@ public class JugadorServiceClient {
         throw errorMapper.toException(cfg.getName(), url, response.httpStatus(), response.error());
     }
 
+    public GenericResponseDTO<PlayerProfileDTO> getPublicProfile(UUID playerId) {
+        String url = cfg.getBaseUrl() + "/v1/players/" + playerId;
+        ServiceCallResponse<PlayerProfileDTO> response =
+                invoker.exchange(HttpMethod.GET, url, null, Map.of(), new ParameterizedTypeReference<>() {});
+        if (response.isOk()) return response.ok();
+        throw errorMapper.toException(cfg.getName(), url, response.httpStatus(), response.error());
+    }
+
     public GenericResponseDTO<PlayerProfileDTO> updateProfile(UpdateProfileRequest req) {
         String url = cfg.getBaseUrl() + cfg.getPlayersMeUrl();
         ParameterizedTypeReference<GenericResponseDTO<PlayerProfileDTO>> okType =

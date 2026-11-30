@@ -49,6 +49,17 @@ gwent:
       register: "/register"
       login: "/login"
       change-password-url: "/users/me/password"
+    ranking:
+      name: "ranking-service"
+      base-url: "http://localhost:8084"
+      leaderboard-url: "/ranking/v1/leaderboard"
+      my-rank-url: "/ranking/v1/players/me"
+    solicitud:
+      name: "solicitud-service"
+      base-url: "http://localhost:8086"
+      solicitudes-url: "/solicitud/v1/solicitudes"
+      recibidas-url: "/solicitud/v1/solicitudes/recibidas"
+      enviadas-url: "/solicitud/v1/solicitudes/enviadas"
 
 
 logging:

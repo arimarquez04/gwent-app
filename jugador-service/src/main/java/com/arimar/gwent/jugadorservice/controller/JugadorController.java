@@ -56,6 +56,15 @@ public class JugadorController {
                 .build();
     }
 
+    @GetMapping("/players/{playerId}")
+    public GenericResponseDTO<PlayerProfileDTO> getPublicProfile(@PathVariable UUID playerId) {
+        return GenericResponseDTO.<PlayerProfileDTO>builder()
+                .serviceOrigin(serviceName)
+                .status(HttpStatus.OK.value())
+                .data(jugadorService.getPublicProfile(playerId))
+                .build();
+    }
+
     @PatchMapping("/players/me")
     public GenericResponseDTO<PlayerProfileDTO> updateProfile(@Valid @RequestBody UpdatePlayerRequest req) {
         Actor actor = actorResolver.currentActor();

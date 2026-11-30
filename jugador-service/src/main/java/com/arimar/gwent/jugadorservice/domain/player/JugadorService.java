@@ -34,6 +34,12 @@ public class JugadorService {
         return toDTO(entity);
     }
 
+    public PlayerProfileDTO getPublicProfile(UUID playerId) {
+        JugadorEntity entity = jugadorRepository.findById(playerId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Player profile not found"));
+        return toDTO(entity);
+    }
+
     public PlayerProfileDTO updateProfile(UUID userId, UpdatePlayerRequest req) {
         JugadorEntity entity = jugadorRepository.findById(userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Player profile not found"));

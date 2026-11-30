@@ -2,7 +2,7 @@
 
 Backend para una aplicación de simulación del juego **Gwent (The Witcher 3)**, basado en **microservicios con Spring Boot** y un **BFF (Backend for Frontend)** como único punto de entrada.
 
-> **Estado del proyecto:** En desarrollo activo. auth-service, jugador-service, ingame-service y bff-service son funcionales. solicitud-service es un esqueleto vacío.
+> **Estado del proyecto:** En desarrollo activo. auth-service, jugador-service, ingame-service, ranking-service, solicitud-service y bff-service son funcionales.
 
 ---
 
@@ -18,11 +18,11 @@ Backend para una aplicación de simulación del juego **Gwent (The Witcher 3)**,
 | Servicio | Puerto | Estado |
 |---|---|---|
 | **bff-service** | 8080 | Funcional — punto de entrada público `/api/**` |
-| **jugador-service** | 8082 | Funcional — perfiles de jugador |
-| **ingame-service** | 8083 | Funcional — catálogo de cartas, desbloqueo, mazos, partidas y habilidades de líder |
+| **jugador-service** | 8082 | Funcional — perfiles, stats de partida |
+| **ingame-service** | 8083 | Funcional — catálogo, mazos, partidas, habilidades, líderes |
+| **ranking-service** | 8084 | Funcional — leaderboard global, posición del jugador |
 | **auth-service** | 8085 | Funcional — autenticación JWT RS256 |
-| **solicitud-service** | — | Esqueleto vacío |
-| **ranking-service** | — | No existe aún |
+| **solicitud-service** | 8086 | Funcional — ciclo de vida de desafíos entre jugadores |
 
 ---
 
@@ -31,23 +31,35 @@ Backend para una aplicación de simulación del juego **Gwent (The Witcher 3)**,
 ```mermaid
 flowchart LR
   FE[Frontend / Client]
-  BFF[BFF Service\nAPI pública /api]
 
-  JS[jugador-service]
-  DS[desafio-service]
-  IS[ingame-service]
-  RS[ranking-service]
-  AS[auth-service]
+  subgraph pub [Público :8080]
+    BFF[BFF Service]
+  end
 
-  FE -->|REST /api| BFF
+  subgraph int [Servicios internos]
+    AS[auth-service :8085\nJWT RS256]
+    JS[jugador-service :8082\nPerfiles + stats]
+    IS[ingame-service :8083\nPartidas + habilidades]
+    RS[ranking-service :8084\nLeaderboard read-only]
+    SS[solicitud-service :8086\nDesafíos]
+  end
 
-  BFF -->|REST interno| JS
-  BFF -->|REST interno| DS
-  BFF -->|REST interno| IS
-  BFF -->|REST interno| RS
-  BFF -->|REST interno| AS
+  DB[(MySQL\ngwent)]
 
- 
+  FE -->|REST /api/**| BFF
+  BFF --> AS
+  BFF --> JS
+  BFF --> IS
+  BFF --> RS
+  BFF --> SS
+
+  AS --> DB
+  JS --> DB
+  IS --> DB
+  RS -.->|solo lectura| DB
+  SS --> DB
+  IS -->|match-result| JS
+  SS -->|crear partida| IS
 ```
 
 ---
@@ -410,18 +422,102 @@ Incluye 41 cartas normales y 18 líderes. Incluye ALTER TABLE para columnas nuev
 
 ---
 
-## 5. Desafíos
+## 5. Desafíos ✅
 
-**TO DO** — Pendiente de implementar en `solicitud-service`.
+Gestionados por `solicitud-service` (puerto 8086). Permiten que un jugador desafíe a otro, quien puede aceptar (creando una partida automáticamente), rechazar o que el creador cancele.
 
-Endpoints planeados:
+### Estados del desafío (`gw_solicitud`)
+
 ```
-POST /api/challenges                       → Enviar desafío
-GET  /api/challenges/inbox                 → Desafíos recibidos
-GET  /api/challenges/outbox                → Desafíos enviados
-POST /api/challenges/{id}/accept           → Aceptar desafío
-POST /api/challenges/{id}/reject           → Rechazar desafío
-POST /api/challenges/{id}/cancel           → Cancelar desafío
+PENDIENTE → ACEPTADA   (oponente acepta → se crea partida en ingame-service)
+          → RECHAZADA  (oponente rechaza)
+          → CANCELADA  (creador cancela)
+```
+
+### Enviar desafío ✅
+```
+POST /api/v1/solicitudes
+Authorization: Bearer <token>
+Body: { "oponenteId": "uuid", "mazoId": 5 }
+```
+El creador elige su mazo activo y designa al oponente. Antes de persistir, solicitud-service realiza dos validaciones contra otros servicios:
+
+1. Llama a **jugador-service** para verificar que el oponente tiene perfil registrado
+2. Llama a **ingame-service** para verificar que el mazo existe, pertenece al creador y está `ACTIVO`
+
+Devuelve la solicitud en estado `PENDIENTE`.
+
+**Errores:** `400` si el oponente eres tú mismo · `404` si el oponente no existe o el mazo no te pertenece · `422` si el mazo no está activo.
+
+### Ver desafíos recibidos ✅
+```
+GET /api/v1/solicitudes/recibidas
+Authorization: Bearer <token>
+```
+Devuelve la lista de desafíos pendientes dirigidos al jugador autenticado.
+
+### Ver desafíos enviados ✅
+```
+GET /api/v1/solicitudes/enviadas
+Authorization: Bearer <token>
+```
+Devuelve la lista de desafíos pendientes enviados por el jugador autenticado.
+
+### Aceptar desafío ✅
+```
+POST /api/v1/solicitudes/{id}/aceptar
+Authorization: Bearer <token>
+Body: { "mazoId": 8 }
+```
+El oponente elige su mazo activo. Antes de crear la partida, solicitud-service valida que el mazo exista, pertenezca a B y esté `ACTIVO` (igual que al crear el desafío). Si es válido, llama a ingame-service para crear la partida y devuelve el `partidaId` en la respuesta. El flujo continúa con mulligan en `/api/v1/partidas/{partidaId}/mulligan`.
+
+**Errores:** `403` si no eres el oponente · `404` si el mazo no existe o no te pertenece · `409` si la solicitud ya no está PENDIENTE · `422` si el mazo no está activo.
+
+### Rechazar desafío ✅
+```
+POST /api/v1/solicitudes/{id}/rechazar
+Authorization: Bearer <token>
+```
+Solo el oponente puede rechazar. Estado → `RECHAZADA`.
+
+### Cancelar desafío ✅
+```
+POST /api/v1/solicitudes/{id}/cancelar
+Authorization: Bearer <token>
+```
+Solo el creador puede cancelar mientras la solicitud esté `PENDIENTE`. Estado → `CANCELADA`.
+
+### Campos de la respuesta (`SolicitudDTO`)
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `id` | Long | ID del desafío |
+| `jugadorCreadorId` | UUID | Jugador que envió el desafío |
+| `jugadorOponenteId` | UUID | Jugador que recibió el desafío |
+| `mazoCreadorId` | Long | Mazo elegido por el creador |
+| `mazoOponenteId` | Long (nullable) | Mazo elegido por el oponente (se rellena al aceptar) |
+| `estado` | String | `PENDIENTE`, `ACEPTADA`, `RECHAZADA`, `CANCELADA` |
+| `partidaId` | Long (nullable) | ID de la partida creada (se rellena al aceptar) |
+| `createdAt` | LocalDateTime | Timestamp de creación |
+| `modifiedAt` | LocalDateTime | Última modificación |
+
+### Flujo completo de inicio de partida
+
+```
+Jugador A: POST /api/v1/solicitudes  { oponenteId: B, mazoId: 5 }
+                     ↓
+           solicitud creada → PENDIENTE
+
+Jugador B: GET  /api/v1/solicitudes/recibidas
+           POST /api/v1/solicitudes/{id}/aceptar  { mazoId: 8 }
+                     ↓
+           solicitud-service → ingame-service: POST /ingame/v1/partidas
+                     ↓
+           solicitud → ACEPTADA  +  partidaId en respuesta
+
+Ambos:     POST /api/v1/partidas/{partidaId}/mulligan
+                     ↓
+           Partida EN_CURSO → jugar
 ```
 
 ---
@@ -432,16 +528,28 @@ Lógica de partidas implementada en `ingame-service`. Dos jugadores se enfrentan
 
 > **Alcance actual:** Cartas `UNIDAD`, `CLIMA` y `ESPECIAL` son jugables. Habilidades activas: ESPIA, MEDICO, MUSTER, DECOY, CLIMA_LIMPIO, SCORCH, SCORCH_FILA, BERSERKER, MARDROEME. Habilidades pasivas: ENLACE_APRETADO, VINCULO_ESTRECHO, REFUERZO_MORAL, CUERNO_DEL_COMANDANTE. Clima: Tormenta de escarcha, Lluvia ácida, Niebla espesa, Tormenta de Skellige (doble fila). Habilidades de líder: 18 implementadas (ver [AbilityRules.md](AbilityRules.md#habilidades-de-líder)). Los héroes son inmunes a clima, Horn, MORAL y Scorch.
 
+### Endpoints públicos BFF (`/api/v1/partidas`)
+
+| Método | Path | Descripción |
+|---|---|---|
+| `GET` | `/api/v1/partidas/{id}` | Ver estado de la partida |
+| `POST` | `/api/v1/partidas/{id}/mulligan` | Fase de mulligan (intercambiar 0-2 cartas) |
+| `POST` | `/api/v1/partidas/{id}/jugar-carta` | Jugar carta en una fila |
+| `POST` | `/api/v1/partidas/{id}/pasar` | Pasar turno (definitivo para la ronda) |
+| `POST` | `/api/v1/partidas/{id}/usar-lider` | Activar habilidad del líder (una vez por partida) |
+
+> `POST /api/v1/partidas` (crear partida) **no está expuesto en el BFF**. Las partidas se crean únicamente a través de `POST /api/v1/solicitudes/{id}/aceptar`.
+
 ### Endpoints internos (`ingame-service :8083`)
 
 | Método | Path | Descripción |
 |---|---|---|
-| `POST` | `/ingame/v1/partidas` | Crear partida |
+| `POST` | `/ingame/v1/partidas` | Crear partida — solo llamado por solicitud-service |
 | `GET` | `/ingame/v1/partidas/{id}` | Ver estado de la partida |
-| `POST` | `/ingame/v1/partidas/{id}/mulligan` | Fase de mulligan (intercambiar 0-2 cartas) |
+| `POST` | `/ingame/v1/partidas/{id}/mulligan` | Fase de mulligan |
 | `POST` | `/ingame/v1/partidas/{id}/jugar-carta` | Jugar carta en una fila |
-| `POST` | `/ingame/v1/partidas/{id}/pasar` | Pasar turno (definitivo para la ronda) |
-| `POST` | `/ingame/v1/partidas/{id}/usar-lider` | Activar habilidad del líder (una vez por partida) |
+| `POST` | `/ingame/v1/partidas/{id}/pasar` | Pasar turno |
+| `POST` | `/ingame/v1/partidas/{id}/usar-lider` | Activar habilidad del líder |
 
 ### Flujo del juego
 
@@ -460,7 +568,7 @@ Body: { "oponenteId": "uuid", "mazoId": 5, "mazoOponenteId": 8 }
 ```
 Ambos mazos deben estar `ACTIVO`. Se reparten 10 cartas aleatorias a cada jugador. Estado inicial: `MULLIGAN`. Turno inicial: aleatorio.
 
-> `mazoOponenteId` es temporal para testing. Será reemplazado cuando `solicitud-service` gestione la aceptación del desafío.
+> En el flujo normal, este endpoint lo llama `solicitud-service` al aceptar un desafío. Los tres campos del body los provee solicitud-service con los datos de ambos jugadores.
 
 ### Mulligan
 ```
@@ -575,6 +683,51 @@ La llamada es **best-effort**: si jugador-service no responde, la partida queda 
 
 ---
 
+## 7. Ranking ✅
+
+Tabla de posiciones global expuesta por `ranking-service`. Los datos provienen de `gw_jugador` (actualizada por ingame-service al terminar cada partida).
+
+### Endpoints
+
+```
+GET /api/v1/ranking/leaderboard?top=N    → Top N jugadores (default 10, max 100)
+GET /api/v1/ranking/me                   → Posición y stats del jugador autenticado
+Authorization: Bearer <token>
+```
+
+### Criterio de ordenación
+
+```
+1° victorias DESC   (primario)
+2° nivel DESC       (desempate)
+3° createdAt ASC    (quién se registró primero)
+```
+
+### Campos de la respuesta (`RankingEntryDTO`)
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `posicion` | int | Puesto en el ranking (1-based) |
+| `jugadorId` | String | UUID del jugador |
+| `apodo` | String | Nombre de pantalla |
+| `avatarUrl` | String (nullable) | URL del avatar |
+| `nivel` | int | Nivel actual |
+| `victorias` | int | Total de victorias |
+| `derrotas` | int | Total de derrotas |
+| `empates` | int | Total de empates |
+| `totalPartidas` | int | `victorias + derrotas + empates` |
+| `tasaVictorias` | double | `victorias / totalPartidas` — `0.0` si sin partidas (3 decimales) |
+
+### Arquitectura interna
+
+`ranking-service` conecta **directamente** a `gw_jugador` como entidad **read-only** (`@Immutable`, `ddl-auto: validate`). No llama a `jugador-service`. El BFF propaga el Bearer token vía `AuthForwardingInterceptor`.
+
+```
+BFF :8080  →  ranking-service :8084  →  MySQL (gw_jugador, solo lectura)
+```
+
+---
+
 ## Sistema de logs
 
 Los servicios usan SLF4J con Logback. El nivel por defecto es `INFO`; el nivel `DEBUG` activa el detalle carta por carta del cálculo de fuerza.
@@ -635,11 +788,90 @@ El BFF propaga el `ErrorDTO` del servicio interno al cliente con el mismo códig
 
 ---
 
+## 8. Notificaciones en tiempo real (pendiente)
+
+> **Estado:** Diseñado, pendiente de implementar. Se implementará como un **nuevo microservicio** (`notification-service`).
+
+Sin esta funcionalidad el cliente debe hacer polling (`GET /api/v1/partidas/{id}` cada X segundos) para saber cuándo el oponente jugó. Las notificaciones push eliminan el polling y hacen el juego fluido.
+
+### Arquitectura propuesta
+
+`notification-service` es el único responsable de mantener las conexiones con los clientes y despachar eventos. Los demás servicios le notifican via HTTP cuando ocurre algo relevante. El BFF actúa como proxy para la conexión SSE/WebSocket del cliente.
+
+```
+ingame-service  →  notification-service: POST /notifications/v1/notify
+                              ↓
+                   notification-service gestiona las conexiones activas
+                              ↓
+               BFF  →  notification-service (proxy SSE/WebSocket)
+                              ↓
+                          Cliente
+```
+
+### Servicios y puertos (con notification-service)
+
+| Servicio | Puerto |
+|---|---|
+| bff-service | 8080 |
+| jugador-service | 8082 |
+| ingame-service | 8083 |
+| ranking-service | 8084 |
+| auth-service | 8085 |
+| solicitud-service | 8086 |
+| **notification-service** | **8087** |
+
+### Eventos definidos
+
+| Tipo | Descripción | Destinatario |
+|---|---|---|
+| `MULLIGAN_COMPLETADO` | Ambos jugadores completaron el mulligan → partida EN_CURSO | Ambos |
+| `CARTA_JUGADA` | El oponente jugó una carta | Jugador cuyo turno comienza |
+| `TURNO_CAMBIADO` | El turno pasó al otro jugador | Jugador que recibe el turno |
+| `JUGADOR_PASO` | El oponente pasó la ronda | El otro jugador |
+| `LIDER_USADO` | El oponente activó su habilidad de líder | El otro jugador |
+| `RONDA_RESUELTA` | Se resolvió una ronda (incluye puntajes y vidas) | Ambos |
+| `PARTIDA_TERMINADA` | La partida finalizó (incluye ganador) | Ambos |
+
+### Payload del evento (mínimo)
+
+```json
+{
+  "tipo": "CARTA_JUGADA",
+  "partidaId": 42,
+  "destinatarioId": "uuid-del-jugador"
+}
+```
+
+El cliente usa el `partidaId` para hacer `GET /api/v1/partidas/42` y obtener el estado completo. La notificación no duplica datos de la partida.
+
+### Opciones de transporte cliente ↔ notification-service
+
+| Opción | Pros | Contras |
+|---|---|---|
+| **SSE** (`GET /api/v1/notifications/stream`) | Más simple, HTTP nativo, sin librería cliente | Unidireccional (servidor → cliente únicamente) |
+| **WebSocket** (`/ws/notifications`) | Bidireccional, estándar para juegos | Más complejo; requiere gestión de sesiones |
+
+Para este proyecto SSE es suficiente — solo necesitamos notificaciones del servidor al cliente.
+
+### Alcance de implementación
+
+1. **notification-service** (nuevo, puerto 8087) — mantiene conexiones SSE activas por `userId`; expone `POST /notifications/v1/notify` (llamado por otros servicios) y `GET /notifications/v1/stream` (consumido por el cliente vía BFF)
+2. **BFF** — proxy del endpoint SSE hacia notification-service; autentica al cliente con JWT antes de abrir la conexión
+3. **ingame-service** — llama a notification-service al final de cada acción (`jugarCarta`, `pasar`, `mulligan`, `usarLider`, `resolverRonda`). Best-effort: si notification-service no responde no interrumpe la jugada
+4. **Cliente** — abre `GET /api/v1/notifications/stream` con JWT y reacciona a los eventos haciendo `GET /api/v1/partidas/{id}`
+
+---
+
 ## Próximos pasos
 
-- solicitud-service: ciclo de vida de desafíos (enviar, aceptar, rechazar, cancelar)
-- jugador-service: DELETE /api/players/me
-- ranking-service: aún no existe
+| # | Feature | Alcance | Estado |
+|---|---|---|---|
+| 1 | Validar partida activa única por jugador | ingame-service `createPartida` | ✅ Implementado |
+| 2 | ranking-service — tabla de posiciones global | Nuevo servicio | ✅ Implementado |
+| 3 | solicitud-service — ciclo de vida de desafíos (enviar, aceptar, rechazar, cancelar) | Nuevo servicio, puerto 8086 | ✅ Implementado |
+| 4 | Notificaciones en tiempo real (WebSocket / SSE) | BFF + ingame-service | Diseñado, pendiente |
+| 5 | `DELETE /api/players/me` — eliminar cuenta | jugador-service + BFF; validar partidas activas antes de eliminar | Pendiente |
+| 6 | Sistema de niveles — incrementar `nivel` en `gw_jugador` | jugador-service `reportMatchResult`; definir criterio de subida | Pendiente |
 
 ---
 

@@ -11,6 +11,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.UUID;
+
 @Slf4j
 @RestController
 @RequestMapping("/api")
@@ -50,6 +52,11 @@ public class PlayerGatewayController {
             jugadorServiceClient.createProfileLazy(actorResolver.currentActor().getUsername());
             return jugadorServiceClient.getProfile();
         }
+    }
+
+    @GetMapping("/players/{playerId}")
+    public GenericResponseDTO<PlayerProfileDTO> getPublicProfile(@PathVariable UUID playerId) {
+        return jugadorServiceClient.getPublicProfile(playerId);
     }
 
     @PatchMapping("/players/me")

@@ -67,6 +67,13 @@ public class PartidaService {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Opponent deck is not active: " + req.getMazoOponenteId());
         }
 
+        if (!partidaRepo.findActiveByJugadorId(EstadoPartida.TERMINADA, jugadorId).isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "You already have an active match");
+        }
+        if (!partidaRepo.findActiveByJugadorId(EstadoPartida.TERMINADA, req.getOponenteId()).isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Opponent already has an active match");
+        }
+
         Partida partida = new Partida();
         partida.setJugadorUnoId(jugadorId);
         partida.setJugadorDosId(req.getOponenteId());
@@ -335,6 +342,7 @@ public class PartidaService {
         }
 
         partidaRepo.save(partida);
+        if (partida.getEstado() == EstadoPartida.TERMINADA) notificarResultado(partida);
         return buildPartidaDTO(partida, jugadorId);
     }
 

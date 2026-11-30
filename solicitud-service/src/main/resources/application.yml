@@ -1,0 +1,50 @@
+server:
+  port: 8086
+
+spring:
+  application:
+    name: solicitud-service
+  datasource:
+    url: jdbc:mysql://localhost:3306/gwent?serverTimezone=UTC&useSSL=false&allowPublicKeyRetrieval=true
+    username: root
+    password: admin
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  jpa:
+    show-sql: true
+    hibernate:
+      ddl-auto: update
+    database-platform: org.hibernate.dialect.MySQLDialect
+
+gwent:
+  security:
+    jwt:
+      jwks-uri: http://localhost:8085/.well-known/jwks.json
+  services:
+    jugador:
+      name: "jugador-service"
+      base-url: "http://localhost:8082/api"
+      players-url: "/v1/players"
+    ingame:
+      name: "ingame-service"
+      base-url: "http://localhost:8083"
+      mazos-url: "/ingame/v1/players/me/mazos"
+      partidas-url: "/ingame/v1/partidas"
+
+springdoc:
+  packages-to-scan: com.arimar.gwent.solicitudservice
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+
+logging:
+  level:
+    org.springframework.security: DEBUG
+    com.arimar.gwent.solicitudservice: DEBUG
