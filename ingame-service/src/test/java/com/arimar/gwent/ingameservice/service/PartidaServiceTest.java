@@ -51,6 +51,7 @@ class PartidaServiceTest {
     private final HabilidadService habilidadService = spy(new HabilidadService(mesa.repo, sm, new Random(42)));
     private final LiderService liderService = mock(LiderService.class);
     private final JugadorServiceClient jugadorClient = mock(JugadorServiceClient.class);
+    private final MazoService mazoService = mock(MazoService.class); // problemaParaJugar → Optional.empty() por defecto
 
     private final PartidaService service = nuevoServicio(new Random(42));
 
@@ -65,7 +66,7 @@ class PartidaServiceTest {
 
     private PartidaService nuevoServicio(Random random) {
         return new PartidaService(partidaRepo, mesa.repo, rondaRepo, mazoRepo, sm,
-                habilidadService, liderService, jugadorClient, random);
+                habilidadService, liderService, jugadorClient, mazoService, random);
     }
 
     // ==================== helpers ====================
@@ -264,6 +265,29 @@ class PartidaServiceTest {
             m1.setDeletedAt(null);
             m2.setDeletedAt(java.time.LocalDateTime.now());
             assertStatus(() -> service.createPartida(J1, request(m1, m2)), NOT_FOUND, "Opponent deck not found");
+        }
+
+        @Test
+        @DisplayName("PS-C07c mazo propio que no se puede jugar (DT-14) → 422 con el motivo")
+        void mazoPropioNoJugable() {
+            Mazo m1 = mazoCompleto(J1, null);
+            Mazo m2 = mazoCompleto(J2, null);
+            when(mazoService.problemaParaJugar(m1)).thenReturn(Optional.of("card 'A' has 3 copies in the deck but you own 1"));
+
+            assertStatus(() -> service.createPartida(J1, request(m1, m2)), UNPROCESSABLE_ENTITY,
+                    "Deck is not playable: card 'A' has 3 copies");
+            verify(partidaRepo, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("PS-C10b mazo rival que no se puede jugar (DT-14) → 422")
+        void mazoRivalNoJugable() {
+            Mazo m1 = mazoCompleto(J1, null);
+            Mazo m2 = mazoCompleto(J2, null);
+            when(mazoService.problemaParaJugar(m2)).thenReturn(Optional.of("needs at least 10 unit cards (has 4)"));
+
+            assertStatus(() -> service.createPartida(J1, request(m1, m2)), UNPROCESSABLE_ENTITY,
+                    "Opponent deck is not playable: needs at least 10");
         }
 
         @Test

@@ -49,7 +49,7 @@ class PartidaEscenariosTest {
     private final HabilidadService habilidades = new HabilidadService(mesa.repo, sm, random);
     private final LiderService lideres = new LiderService(mesa.repo, sm, habilidades, random);
     private final PartidaService service = new PartidaService(partidaRepo, mesa.repo, rondaRepo, mazoRepo,
-            sm, habilidades, lideres, jugadorClient, random);
+            sm, habilidades, lideres, jugadorClient, mock(MazoService.class), random);
 
     private final AtomicReference<Partida> actual = new AtomicReference<>();
     private Partida p;

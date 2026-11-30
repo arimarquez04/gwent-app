@@ -17,6 +17,10 @@ spring:
     database-platform: org.hibernate.dialect.MySQLDialect
 
 gwent:
+  mazos:
+    # Mínimo de unidades para activar/jugar un mazo. El diseño es 22, pero el catálogo actual no lo permite
+    # en ninguna facción con las copias validadas (DT-14): subirlo cuando haya más cartas.
+    min-unidades: 10
   security:
     jwt:
       jwks-uri: http://localhost:8085/.well-known/jwks.json

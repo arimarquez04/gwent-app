@@ -39,6 +39,7 @@ public class PartidaService {
     private final LiderService liderService;
     private final JugadorServiceClient jugadorClient;
 
+    private final MazoService mazoService;
     private final Random random;
 
     // ==================== PUBLIC METHODS ====================
@@ -66,6 +67,14 @@ public class PartidaService {
         if (mazoDos.getEstado() != EstadoMazo.ACTIVO) {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Opponent deck is not active: " + req.getMazoOponenteId());
         }
+
+        // Mínimo de unidades y copias contra la colección actual de cada dueño (DT-14)
+        mazoService.problemaParaJugar(mazoUno).ifPresent(problema -> {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Deck is not playable: " + problema);
+        });
+        mazoService.problemaParaJugar(mazoDos).ifPresent(problema -> {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Opponent deck is not playable: " + problema);
+        });
 
         if (!partidaRepo.findActiveByJugadorId(EstadoPartida.TERMINADA, jugadorId).isEmpty()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "You already have an active match");

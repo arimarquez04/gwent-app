@@ -27,7 +27,7 @@ Este archivo centraliza toda la deuda técnica y las limitaciones conocidas del 
 | [DT-11](#dt-11) | Notificación de resultado best-effort, previa al commit y no idempotente | Media | `ingame-service`, `jugador-service` | `ingame-ciclo-partida` |
 | [DT-12](#dt-12) | Sin abandono, rendición ni timeout de partida | Media | `ingame-service` | `ingame-ciclo-partida` |
 | [DT-13](#dt-13) | `match-result` y creación de partida aceptan cualquier JWT de jugador | **Alta** (según exposición de red) | `jugador-service`, `ingame-service` | `ingame-ciclo-partida` |
-| [DT-14](#dt-14) | Copias por carta en el mazo sin validar; el catálogo no alcanza para 22 unidades | **Alta** | `ingame-service` | `ingame-mazos-y-cartas` |
+| [DT-14](#dt-14) | ~~Copias por carta en el mazo sin validar; el catálogo no alcanza para 22 unidades~~ (resuelto; mínimo en 10 hasta ampliar el catálogo) | Alta | `ingame-service` | `ingame-mazos-y-cartas` |
 | [DT-15](#dt-15) | ~~Editar el líder de un mazo cambia el líder de la partida en curso~~ (resuelto) | Alta | `ingame-service` | `ingame-mazos-y-cartas` |
 | [DT-16](#dt-16) | ~~Un mazo usado en una partida no se puede borrar (409 genérico)~~ (resuelto) | Media | `ingame-service` | `ingame-mazos-y-cartas` |
 | [DT-17](#dt-17) | Desbloqueo de cartas gratuito y autoservicio (colección inicial resuelta; el endpoint libre se mantiene por decisión) | Media | `ingame-service`, `bff-service` | `ingame-mazos-y-cartas` |
@@ -203,7 +203,13 @@ Este archivo centraliza toda la deuda técnica y las limitaciones conocidas del 
 - **Descripción:** `MazoService.validateCartas()` comprueba que cada carta esté desbloqueada, pero no que `cantidad` sea positiva ni que no supere las copias que el jugador posee o `maxCopias`. Además, editar un mazo `ACTIVO` no revalida el mínimo de 22 unidades. Con el catálogo de `seed-data.sql`, ninguna facción llega a 22 unidades respetando `maxCopias` (el máximo es 20, en Reinos del Norte); hoy los mazos se activan solo gracias a esta falta de validación.
 - **Fuente:** `ingame-service/.../service/MazoService.java` (`validateCartas()`, `updateMazo()`, `setActiveMazo()`); `seed-data.sql`.
 - **Corrección sugerida:** Primero ampliar el catálogo o bajar `MIN_UNIDADES_PARA_ACTIVAR`; después validar `1 ≤ cantidad ≤ min(copias poseídas, maxCopias)` y revalidar al editar un mazo activo. Agregar la validación sola deja a todos sin poder activar mazos.
-- **Estado:** Conocido. Ver `procesos/ingame-mazos-y-cartas.md` §8.1.
+- **Estado:** **Resuelto (2026-11-30).**
+  - Al guardar un mazo: cada entrada necesita `cartaCatalogoId`, no puede repetirse, `cantidad >= 1` y `cantidad <=` copias poseídas (que nunca superan `maxCopias`). Errores 422 con el nombre de la carta.
+  - Mínimo de unidades configurable: `gwent.mazos.min-unidades` (`MazoReglasConfig`, por defecto 22). `application.yml` lo fija en **10**, el máximo con el que las 5 facciones son jugables con el catálogo actual. **Subirlo a 22 cuando se amplíe el catálogo.**
+  - `MazoService.problemaParaJugar()` revalida el mínimo y las copias contra la colección actual al activar un mazo y en `createPartida` (los dos mazos). Un mazo guardado antes de este cambio con más copias de las poseídas da 422 con el motivo hasta que se corrija.
+  - Editar un mazo activo que queda por debajo del mínimo lo pasa a `INACTIVO` (no se rechaza la edición, porque no hay endpoint para desactivar).
+  - **Consecuencia con DT-17:** la colección inicial trae una sola unidad neutral (3 copias), así que no alcanza para activar un mazo; un jugador nuevo necesita desbloquear unidades de una facción.
+  - Tests: `MazoServiceCopiasTest`, PS-C07c, PS-C10b.
 
 ---
 

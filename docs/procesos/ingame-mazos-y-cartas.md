@@ -139,15 +139,15 @@ stateDiagram-v2
 | MZ-6 | **Cartas**: cada una debe existir, no ser `LIDER`, ser de la facción del mazo o `NEUTRAL`, y estar desbloqueada. | 404 / 422 |
 | MZ-7 | Una validación que falla rechaza toda la operación: no hay guardado parcial. | — |
 | MZ-8 | Al editar, cada campo es opcional: `null` significa "no cambiar". `liderId = -1` quita el líder. `cardEntries`, si viene, **reemplaza todas las cartas** del mazo (no suma). | — |
-| MZ-9 | **Lo que no se valida en `cantidad`** (ver R1): que no supere las copias que el jugador tiene, que no supere `maxCopias`, ni que sea positiva. Se acepta 0, un número negativo o 50. | — |
+| MZ-9 | **Copias** (DT-14, desde 2026-11-30): cada entrada necesita `cartaCatalogoId`, no puede repetirse y su `cantidad` debe estar entre 1 y las copias que el jugador posee (nunca más que `maxCopias`). | 422 |
 | MZ-10 | No hay tope de tamaño del mazo ni de cartas especiales. | — |
-| MZ-11 | Editar un mazo `ACTIVO` no lo devuelve a `INACTIVO` ni revalida el mínimo de 22 unidades. | — |
+| MZ-11 | Si una edición deja un mazo `ACTIVO` por debajo del mínimo de unidades, pasa a `INACTIVO` (la respuesta trae el estado nuevo). | — |
 
 ### 5.3 Activar un mazo
 
 | # | Regla | Error |
 |---|---|---|
-| AC-1 | El mazo debe sumar **al menos 22 copias de cartas `UNIDAD`**. Las `CLIMA` y `ESPECIAL` no cuentan. | 422 |
+| AC-1 | El mazo debe sumar al menos `gwent.mazos.min-unidades` copias de cartas `UNIDAD` (hoy **10**; el valor de diseño es 22). Las `CLIMA` y `ESPECIAL` no cuentan. Además, ninguna carta puede tener más copias de las que el jugador posee hoy. Lo mismo se revalida al crear una partida. | 422 |
 | AC-2 | El líder no es obligatorio: un mazo sin líder se puede activar y en la partida se comporta como líder `NINGUNA`. | — |
 | AC-3 | Si el jugador ya tiene otro mazo activo de **la misma facción**, ese pasa a `INACTIVO` en la misma transacción. Los mazos activos de otras facciones no cambian. | — |
 
@@ -270,7 +270,7 @@ sequenceDiagram
 |---|---|---|
 | Mazos por jugador y facción | ≤ 3 (activos + inactivos) | `MazoService.MAX_MAZOS_POR_FACCION` |
 | Mazos activos por jugador | 1 por facción (hasta 6) | `setActiveMazo()` |
-| Unidades mínimas para activar | 22 | `MIN_UNIDADES_PARA_ACTIVAR` |
+| Unidades mínimas para activar y jugar | 10 (configurable; diseño: 22) | `gwent.mazos.min-unidades`, `MazoReglasConfig` |
 | Estado inicial del mazo | `INACTIVO` | `createMazo()` |
 | Copias por desbloqueo | +1 por carta y por llamada, hasta `maxCopias` | `CartaJugadorService` |
 | `maxCopias` por defecto | 1 (líderes siempre 1) | `seed-data.sql` |
@@ -290,6 +290,8 @@ Sumando `maxCopias` de las cartas `UNIDAD` de `seed-data.sql` (cálculo propio s
 | Nilfgaard | 4 | 10 | 13 | ❌ |
 | Skellige | 4 | 10 | 13 | ❌ |
 | Scoia'tael | 3 | 7 | 10 | ❌ |
+
+> **Actualización 2026-11-30 (DT-14):** las copias ya se validan y el mínimo bajó a 10 (configurable), con lo que las 5 facciones son jugables. La tabla sigue siendo la referencia para decidir cuándo volver a 22.
 
 Hoy los mazos se activan **solo porque `cantidad` no se valida** (MZ-9): basta con declarar, por ejemplo, 22 copias de una carta desbloqueada una vez. Esto tiene una consecuencia de diseño importante (ver R1): **si se agrega la validación de copias sin ampliar el catálogo o bajar el mínimo, nadie podrá activar un mazo y no habrá partidas posibles.**
 
@@ -328,11 +330,11 @@ Consultas útiles para soporte:
 
 | # | Riesgo / hallazgo | Impacto | Fuente | Propuesta |
 |---|---|---|---|---|
-| R1 | **La cantidad de copias en el mazo no se valida** contra la colección ni contra `maxCopias`, y se aceptan valores 0 o negativos. Un jugador con 1 copia de Geralt puede llevar 10. Y con el catálogo actual es justamente lo que permite activar mazos (§8.1). | **Alto** — integridad del juego. Arreglarlo sin tocar el catálogo bloquea todas las partidas. | `MazoService.validateCartas()` | Decidir primero entre ampliar el catálogo, bajar `MIN_UNIDADES_PARA_ACTIVAR` o ambas cosas; después validar `1 ≤ cantidad ≤ min(copias poseídas, maxCopias)`. [DT-14](../deuda-tecnica.md#dt-14) |
+| R1 | ~~La cantidad de copias en el mazo no se validaba.~~ **Resuelto 2026-11-30** con el mínimo bajado a 10 ([DT-14](../deuda-tecnica.md#dt-14)). Queda pendiente ampliar el catálogo para volver a 22. | — | — | — |
 | R2 | ~~**Editar el líder de un mazo cambia el líder de la partida en curso.**~~ **Resuelto 2026-11-30:** la partida copia el líder al crearse. `PartidaService` lee `mazo.getLider()` en cada resolución de ronda y al armar el DTO. Un jugador puede, por ejemplo, usar un líder pasivo y después cambiarlo por otro con un efecto más útil. | **Alto** — trampa posible en partidas en curso. | `PartidaService.getLiderHabilidadSafe()`, `MazoService.updateMazo()` | Copiar el líder a `Partida` al crearla, o bloquear la edición de mazos con una partida activa. [DT-15](../deuda-tecnica.md#dt-15) |
 | R3 | ~~Un mazo usado en una partida no se podía borrar y seguía contando para el límite.~~ **Resuelto 2026-11-30:** se archiva ([DT-16](../deuda-tecnica.md#dt-16)). | — | — | — |
 | R4 | El desbloqueo es gratuito y sin límite: el concepto de colección no restringe nada en la práctica. | Medio (bajo mientras sea un entorno de pruebas) | `CartaJugadorController` | Mover el desbloqueo a un proceso del servidor (recompensa por partida, mazo inicial al registrarse) y quitar o proteger el endpoint. [DT-17](../deuda-tecnica.md#dt-17) |
-| R5 | Editar un mazo `ACTIVO` no revalida las 22 unidades: un mazo puede quedar activo con 5 cartas y usarse en una partida. | Medio | `updateMazo()` (MZ-11) | Revalidar al editar un mazo activo, o desactivarlo si deja de cumplir. Incluido en [DT-14](../deuda-tecnica.md#dt-14). |
+| R5 | ~~Editar un mazo activo no revalidaba el mínimo.~~ **Resuelto 2026-11-30:** pasa a `INACTIVO` (MZ-11). | — | — | — |
 | R6 | Las solicitudes pendientes no se enteran de cambios en el mazo (§6.3, E10). | Bajo | Sin FK entre servicios | Aceptable si el mensaje de error es claro; alternativa: revalidar al listar solicitudes recibidas. |
 | R7 | Carrera en el límite de 3 mazos: dos `POST` simultáneos pueden pasar el conteo y crear un cuarto mazo. | Bajo. *Supuesto, no reproducido.* | `createMazo()` | Aceptable en este contexto. |
 | R8 | Sin logs en mazos ni en desbloqueos: no se puede reconstruir quién desbloqueó qué ni cuándo cambió un mazo (salvo `unlockedAt` y `modifiedAt`). | Bajo | `MazoService`, `CartaJugadorService` | Logs INFO con el formato `[M-{id}]` usado en partidas. |

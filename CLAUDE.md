@@ -128,6 +128,8 @@ Exception handlers location:
 - `ingame-service` game matches (partidas): `UNIDAD` and `CLIMA` cards are playable, plus `ESPECIAL` cards with `DECOY`, `CLIMA_LIMPIO`, `SCORCH`, `MARDROEME` or `CUERNO_DEL_COMANDANTE`. Card abilities and leader abilities are implemented (see `AbilityRules.md`). Exception: "Toque de Axii" (`ESPECIAL`, `ESCUDO_IMPENETRABLE`) has no implementation and is rejected with 422 (see DT-04 in `docs/deuda-tecnica.md`).
 - Matches are created only through `solicitud-service` when a challenge is accepted (the BFF no longer exposes `POST /api/v1/partidas`). The player who accepts becomes J1. `CreatePartidaRequest` in `ingame-service` still takes both players' deck IDs in the body (DT-03).
 
+- Deck rules: card copies in a deck are validated against the player's collection, and the minimum number of unit cards is `gwent.mazos.min-unidades` in `ingame-service/application.yml` (currently **10**; the design value is 22, but the current catalog cannot reach 22 in any faction — raise it when the catalog grows, DT-14).
+
 ## OpenAPI / Swagger
 
 Available at `/swagger-ui/index.html` on each service that has `springdoc-openapi` configured (auth-service, bff-service, jugador-service, ingame-service, ranking-service, solicitud-service).

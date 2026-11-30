@@ -1,5 +1,6 @@
 package com.arimar.gwent.ingameservice.service;
 
+import com.arimar.gwent.ingameservice.config.MazoReglasConfig;
 import com.arimar.gwent.ingameservice.domain.enums.EstadoMazo;
 import com.arimar.gwent.ingameservice.domain.enums.Faccion;
 import com.arimar.gwent.ingameservice.domain.enums.TipoCarta;
@@ -22,6 +23,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -31,13 +33,13 @@ import java.util.stream.Collectors;
 public class MazoService {
 
     private static final int MAX_MAZOS_POR_FACCION = 3;
-    private static final int MIN_UNIDADES_PARA_ACTIVAR = 22;
 
     private final MazoRepository mazoRepo;
     private final CartaCatalogoRepository catalogoRepo;
     private final CartaJugadorRepository cartaJugadorRepo;
     private final PartidaRepository partidaRepo;
     private final CartaJugadorService cartaJugadorService;
+    private final MazoReglasConfig reglas;
 
     @Transactional
     public MazoDTO createMazo(UUID jugadorId, CreateMazoRequest req) {
@@ -98,6 +100,15 @@ public class MazoService {
             validateCartas(jugadorId, mazo.getFaccion(), req.getCardEntries());
             mazo.getCartas().clear();
             addCartasToMazo(mazo, req.getCardEntries());
+
+            // Un mazo activo que queda por debajo del mínimo pasa a INACTIVO en vez de rechazar la edición:
+            // no hay endpoint para desactivar, así que rechazarla dejaría al jugador trabado (DT-14).
+            int unidades = contarUnidades(mazo);
+            if (mazo.getEstado() == EstadoMazo.ACTIVO && unidades < reglas.getMinUnidades()) {
+                mazo.setEstado(EstadoMazo.INACTIVO);
+                log.info("[M-{}] Mazo desactivado al editarlo: {} unidades (mínimo {})",
+                        mazoId, unidades, reglas.getMinUnidades());
+            }
         }
 
         return MazoDTO.from(mazoRepo.save(mazo));
@@ -107,15 +118,11 @@ public class MazoService {
     public MazoDTO setActiveMazo(UUID jugadorId, Long mazoId) {
         Mazo mazo = findOwnedMazo(jugadorId, mazoId);
 
-        int totalUnidades = mazo.getCartas().stream()
-                .filter(mc -> mc.getCartaCatalogo().getTipo() == TipoCarta.UNIDAD)
-                .mapToInt(MazoCarta::getCantidad)
-                .sum();
-
-        if (totalUnidades < MIN_UNIDADES_PARA_ACTIVAR) {
+        // Se revalida contra la colección actual: puede haber mazos guardados antes de validar copias (DT-14)
+        problemaParaJugar(mazo).ifPresent(problema -> {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
-                    "Deck needs at least " + MIN_UNIDADES_PARA_ACTIVAR + " unit cards to be activated (has " + totalUnidades + ")");
-        }
+                    "Deck cannot be activated: " + problema);
+        });
 
         mazoRepo.findByJugadorIdAndEstadoAndFaccionAndDeletedAtIsNull(jugadorId, EstadoMazo.ACTIVO, mazo.getFaccion())
                 .ifPresent(active -> {
@@ -142,7 +149,41 @@ public class MazoService {
         }
     }
 
+    /**
+     * Motivo por el que el mazo no se puede jugar, o vacío si está en regla: menos unidades que el mínimo, o más
+     * copias de una carta que las que su dueño tiene hoy en la colección. Lo usan setActiveMazo y
+     * PartidaService.createPartida, para que un mazo guardado antes de validar copias no llegue a una partida (DT-14).
+     */
+    public Optional<String> problemaParaJugar(Mazo mazo) {
+        int unidades = contarUnidades(mazo);
+        if (unidades < reglas.getMinUnidades()) {
+            return Optional.of("needs at least " + reglas.getMinUnidades() + " unit cards (has " + unidades + ")");
+        }
+        List<Long> ids = mazo.getCartas().stream().map(mc -> mc.getCartaCatalogo().getId()).toList();
+        Map<Long, Integer> poseidas = copiasPoseidas(mazo.getJugadorId(), ids);
+        for (MazoCarta mc : mazo.getCartas()) {
+            int tiene = poseidas.getOrDefault(mc.getCartaCatalogo().getId(), 0);
+            if (mc.getCantidad() > tiene) {
+                return Optional.of("card '" + mc.getCartaCatalogo().getNombre() + "' has " + mc.getCantidad()
+                        + " copies in the deck but you own " + tiene);
+            }
+        }
+        return Optional.empty();
+    }
+
     // --- private helpers ---
+
+    private static int contarUnidades(Mazo mazo) {
+        return mazo.getCartas().stream()
+                .filter(mc -> mc.getCartaCatalogo().getTipo() == TipoCarta.UNIDAD)
+                .mapToInt(MazoCarta::getCantidad)
+                .sum();
+    }
+
+    private Map<Long, Integer> copiasPoseidas(UUID jugadorId, List<Long> cartaIds) {
+        return cartaJugadorRepo.findByJugadorIdAndCartaCatalogoIdIn(jugadorId, cartaIds).stream()
+                .collect(Collectors.toMap(cj -> cj.getCartaCatalogo().getId(), CartaJugador::getCantidad));
+    }
 
     private Mazo findOwnedMazo(UUID jugadorId, Long mazoId) {
         Mazo mazo = mazoRepo.findById(mazoId)
@@ -154,6 +195,22 @@ public class MazoService {
     }
 
     private void validateCartas(UUID jugadorId, Faccion faccionMazo, List<MazoCartaEntrada> entries) {
+        // Forma de cada entrada (DT-14): id presente, sin repetir, cantidad positiva
+        java.util.Set<Long> vistos = new java.util.HashSet<>();
+        for (MazoCartaEntrada entry : entries) {
+            if (entry.getCartaCatalogoId() == null) {
+                throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "cartaCatalogoId is required");
+            }
+            if (!vistos.add(entry.getCartaCatalogoId())) {
+                throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+                        "Card " + entry.getCartaCatalogoId() + " appears more than once; use cantidad instead");
+            }
+            if (entry.getCantidad() < 1) {
+                throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+                        "Quantity for card " + entry.getCartaCatalogoId() + " must be at least 1");
+            }
+        }
+
         List<Long> ids = entries.stream().map(MazoCartaEntrada::getCartaCatalogoId).toList();
         List<CartaCatalogo> cartas = catalogoRepo.findAllById(ids);
 
@@ -181,9 +238,17 @@ public class MazoService {
                 .collect(Collectors.toMap(cj -> cj.getCartaCatalogo().getId(), cj -> cj));
 
         for (MazoCartaEntrada entry : entries) {
-            if (!unlockedMap.containsKey(entry.getCartaCatalogoId())) {
+            String nombre = cartaMap.get(entry.getCartaCatalogoId()).getNombre();
+            CartaJugador poseida = unlockedMap.get(entry.getCartaCatalogoId());
+            if (poseida == null) {
                 throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
-                        "Card '" + cartaMap.get(entry.getCartaCatalogoId()).getNombre() + "' is not unlocked");
+                        "Card '" + nombre + "' is not unlocked");
+            }
+            // No más copias de las que el jugador tiene (que nunca superan maxCopias) (DT-14)
+            if (entry.getCantidad() > poseida.getCantidad()) {
+                throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+                        "Card '" + nombre + "': " + entry.getCantidad() + " copies requested but you own "
+                                + poseida.getCantidad());
             }
         }
     }
