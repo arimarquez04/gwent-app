@@ -74,6 +74,17 @@ public class PartidaController {
                 .build();
     }
 
+    /** Resultado sin tablero, para que jugador-service verifique un resultado (DT-13). Sin efectos secundarios. */
+    @GetMapping("/{id}/resultado")
+    public GenericResponseDTO<ResultadoPartidaDTO> getResultado(@PathVariable Long id) {
+        var actor = actorResolver.currentActor();
+        return GenericResponseDTO.<ResultadoPartidaDTO>builder()
+                .serviceOrigin(serviceName)
+                .data(service.getResultado(actor.getUserId(), id))
+                .status(HttpStatus.OK.value())
+                .build();
+    }
+
     /** Abandonar (rendirse): el actor pierde y gana el rival (DT-12). */
     @PostMapping("/{id}/abandonar")
     public GenericResponseDTO<PartidaDTO> abandonar(@PathVariable Long id) {

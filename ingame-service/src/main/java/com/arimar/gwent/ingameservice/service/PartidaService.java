@@ -376,6 +376,25 @@ public class PartidaService {
     }
 
     /**
+     * Resultado de la partida, para que jugador-service lo verifique antes de sumarlo (DT-13). Solo participantes.
+     * A diferencia de getPartida, <b>no reintenta</b> la notificación pendiente: jugador-service llama a este método
+     * mientras procesa esa misma notificación, y reintentar desde acá armaría un bucle entre los dos servicios.
+     */
+    public ResultadoPartidaDTO getResultado(UUID jugadorId, Long partidaId) {
+        Partida partida = findPartida(partidaId);
+        validateJugadorEnPartida(jugadorId, partida);
+        return ResultadoPartidaDTO.builder()
+                .partidaId(partida.getId())
+                .estado(partida.getEstado())
+                .jugadorUnoId(partida.getJugadorUnoId())
+                .jugadorDosId(partida.getJugadorDosId())
+                .ganadorId(partida.getGanadorId())
+                .empate(partida.isEmpate())
+                .abandonadaPor(partida.getAbandonadaPor())
+                .build();
+    }
+
+    /**
      * Abandono (rendición): el actor pierde y gana el rival (DT-12). Vale en MULLIGAN y EN_CURSO, sin importar de
      * quién sea el turno. El resultado se registra en jugador-service como cualquier partida terminada.
      */

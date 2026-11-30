@@ -26,7 +26,7 @@ Este archivo centraliza toda la deuda técnica y las limitaciones conocidas del 
 | [DT-10](#dt-10) | ~~Partida que termina por `usar-lider` no notifica el resultado~~ (resuelto) | Alta | `ingame-service` | `ingame-ciclo-partida` |
 | [DT-11](#dt-11) | ~~Notificación de resultado best-effort, previa al commit y no idempotente~~ (resuelto; el reintento programado espera a DT-13) | Media | `ingame-service`, `jugador-service` | `ingame-ciclo-partida` |
 | [DT-12](#dt-12) | ~~Sin abandono, rendición ni timeout de partida~~ (abandono resuelto; timeout pendiente) | Media | `ingame-service` | `ingame-ciclo-partida` |
-| [DT-13](#dt-13) | `match-result` y creación de partida aceptan cualquier JWT de jugador | **Alta** (según exposición de red) | `jugador-service`, `ingame-service` | `ingame-ciclo-partida` |
+| [DT-13](#dt-13) | `match-result` y creación de partida aceptan cualquier JWT de jugador (match-result mitigado: solo acepta resultados verdaderos) | **Media** (según exposición de red) | `jugador-service`, `ingame-service` | `ingame-ciclo-partida` |
 | [DT-14](#dt-14) | ~~Copias por carta en el mazo sin validar; el catálogo no alcanza para 22 unidades~~ (resuelto; mínimo en 10 hasta ampliar el catálogo) | Alta | `ingame-service` | `ingame-mazos-y-cartas` |
 | [DT-15](#dt-15) | ~~Editar el líder de un mazo cambia el líder de la partida en curso~~ (resuelto) | Alta | `ingame-service` | `ingame-mazos-y-cartas` |
 | [DT-16](#dt-16) | ~~Un mazo usado en una partida no se puede borrar (409 genérico)~~ (resuelto) | Media | `ingame-service` | `ingame-mazos-y-cartas` |
@@ -196,7 +196,13 @@ Este archivo centraliza toda la deuda técnica y las limitaciones conocidas del 
 - **Descripción:** `POST /api/v1/players/match-result` (interno) y `POST /ingame/v1/partidas` solo exigen un JWT válido. Un jugador puede sumarse victorias o crear partidas sin desafío llamando directamente al servicio.
 - **Fuente:** `SecurityConfig` de ambos servicios (`anyRequest().authenticated()`)
 - **Corrección sugerida:** Autenticación de servicio a servicio (client credentials / scope interno) o aislar esos puertos en red privada.
-- **Estado:** Conocido.
+- **Riesgo de integridad (análisis 2026-11-30):** con `match-result` abierto, un jugador podía inflar sus estadísticas sin límite (sin `partidaId` o con ids inventados), cargarle derrotas a cualquiera (los UUID son públicos en el leaderboard) y, por la deduplicación de DT-11, **bloquear el resultado real de una partida futura** registrando antes un resultado falso con su id (los ids son secuenciales). `gw_partida` no se puede corromper desde afuera, así que las estadísticas se pueden recalcular desde ahí.
+- **Estado:** **Mitigado en `match-result` (2026-11-30); abierto en la creación de partidas y en la autenticación entre servicios.**
+  - `jugador-service` verifica cada resultado contra `ingame-service` antes de sumarlo, con `GET /ingame/v1/partidas/{id}/resultado` y el mismo JWT recibido. Exige `partidaId` (si falta, 400). La partida tiene que existir y haberla jugado quien llama (si no, 422), estar `TERMINADA` (si no, 422, y no queda registrada) y coincidir jugadores, ganador y empate (si no, 422). Las estadísticas se aplican con los datos de ingame. Si ingame no responde: 503, e ingame lo deja pendiente y reintenta. Con esto `match-result` solo puede registrar resultados verdaderos, aunque lo llame cualquiera.
+  - `GET /resultado` es un endpoint aparte de `GET /partidas/{id}` a propósito: no reintenta la notificación pendiente. Si la verificación usara `getPartida`, se armaría un bucle entre los dos servicios.
+  - **Orden de despliegue:** primero ingame-service (endpoint `/resultado`, `partidaId` en el body). Un jugador-service nuevo rechaza los reportes sin `partidaId`; mientras tanto los resultados quedan pendientes y se reintentan.
+  - Tests: `JugadorServiceMatchResultTest` (12), RS-01 a RS-03 y PC-19 en ingame.
+  - **Sigue abierto:** `POST /ingame/v1/partidas` acepta cualquier JWT (partidas no aceptadas, victorias regaladas abandonando) y no hay identidad de servicio para jobs. El arreglo de fondo sigue siendo client credentials.
 
 ---
 

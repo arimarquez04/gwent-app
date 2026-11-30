@@ -1207,6 +1207,52 @@ class PartidaServiceTest {
         }
     }
 
+    // ==================== getResultado (DT-13) ====================
+
+    @Nested
+    @DisplayName("getResultado (DT-13)")
+    class Resultado {
+
+        private final Partida p = enJuego();
+
+        @Test
+        @DisplayName("RS-01 devuelve jugadores, estado, ganador, empate y abandono")
+        void devuelveElResultado() {
+            p.setEstado(EstadoPartida.TERMINADA);
+            p.setGanadorId(J2);
+            p.setAbandonadaPor(J1);
+
+            ResultadoPartidaDTO r = service.getResultado(J2, p.getId());
+
+            assertThat(r.getPartidaId()).isEqualTo(p.getId());
+            assertThat(r.getEstado()).isEqualTo(EstadoPartida.TERMINADA);
+            assertThat(r.getJugadorUnoId()).isEqualTo(J1);
+            assertThat(r.getJugadorDosId()).isEqualTo(J2);
+            assertThat(r.getGanadorId()).isEqualTo(J2);
+            assertThat(r.isEmpate()).isFalse();
+            assertThat(r.getAbandonadaPor()).isEqualTo(J1);
+        }
+
+        @Test
+        @DisplayName("RS-02 quien no jugó la partida recibe 404")
+        void noParticipante() {
+            assertStatus(() -> service.getResultado(AJENO, p.getId()), NOT_FOUND, "Match not found");
+        }
+
+        @Test
+        @DisplayName("RS-03 NO reintenta la notificación pendiente (evita el bucle con jugador-service)")
+        void noReintenta() {
+            p.setEstado(EstadoPartida.TERMINADA);
+            p.setGanadorId(J1);
+            p.setResultadoNotificado(false);
+
+            service.getResultado(J1, p.getId());
+
+            verifyNoInteractions(jugadorClient);
+            assertThat(p.getResultadoNotificado()).isFalse();
+        }
+    }
+
     // ==================== abandonar (DT-12) ====================
 
     @Nested

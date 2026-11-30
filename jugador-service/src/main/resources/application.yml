@@ -20,6 +20,12 @@ gwent:
   security:
     jwt:
       jwks-uri: http://localhost:8085/.well-known/jwks.json
+  services:
+    ingame:
+      name: ingame-service
+      base-url: http://localhost:8083
+      # Verificación de resultados antes de sumarlos a las estadísticas (DT-13)
+      resultado-url: /ingame/v1/partidas/{id}/resultado
 
 management:
   endpoints:

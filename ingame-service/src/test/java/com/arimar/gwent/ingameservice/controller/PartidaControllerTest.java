@@ -130,6 +130,18 @@ class PartidaControllerTest {
         }
 
         @Test
+        @DisplayName("PC-19 GET /{id}/resultado → 200; el actor sale del JWT (DT-13)")
+        void resultado() throws Exception {
+            when(service.getResultado(J1, 5L)).thenReturn(ResultadoPartidaDTO.builder().partidaId(5L)
+                    .estado(EstadoPartida.TERMINADA).ganadorId(J1).build());
+
+            mvc.perform(get(BASE + "/5/resultado").with(como(J1)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.estado").value("TERMINADA"))
+                    .andExpect(jsonPath("$.data.ganadorId").value(J1.toString()));
+        }
+
+        @Test
         @DisplayName("PC-18 POST /abandonar sin body → 200; el actor sale del JWT (DT-12)")
         void abandonar() throws Exception {
             when(service.abandonar(J1, 5L)).thenReturn(dto());
