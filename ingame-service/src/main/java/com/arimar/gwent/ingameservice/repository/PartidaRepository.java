@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
@@ -24,8 +25,10 @@ public interface PartidaRepository extends JpaRepository<Partida, Long> {
             + " AND (p.jugadorUnoId = :jugadorId OR p.jugadorDosId = :jugadorId)")
     List<Partida> findPendientesDeNotificar(@Param("estado") EstadoPartida estado, @Param("jugadorId") UUID jugadorId);
 
+    // REQUIRES_NEW: ResultadoPartidaNotifier lo llama desde afterCommit, cuando la transacción de la partida ya terminó;
+    // con REQUIRED el UPDATE intentaba sumarse a esa transacción cerrada y fallaba (MarcarResultadoDespuesDelCommitTest).
     @Modifying
-    @Transactional
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     @Query("UPDATE Partida p SET p.resultadoNotificado = true WHERE p.id = :id")
     int marcarResultadoNotificado(@Param("id") Long id);
 }

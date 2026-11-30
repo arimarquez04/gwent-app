@@ -171,7 +171,8 @@ Este archivo centraliza toda la deuda técnica y las limitaciones conocidas del 
   - **Después del commit:** `alTerminar()` registra una `TransactionSynchronization`; si la transacción se revierte, no se envía nada.
   - **Idempotente:** el body lleva `partidaId` y jugador-service guarda las partidas contabilizadas en `gw_resultado_partida` (PK `partida_id`); un reenvío se ignora. Sin `partidaId` (clientes anteriores) suma sin deduplicar.
   - **Reintento:** `Partida.resultadoNotificado` (`null` = anterior al mecanismo, `false` = pendiente, `true` = registrado). Se reintenta cuando un participante consulta esa partida (`getPartida`) o cuando cualquiera de los dos crea una nueva (`createPartida`). No hay job programado: jugador-service exige el JWT del usuario y un job no lo tiene; queda para cuando haya autenticación entre servicios (DT-13).
-  - Tests: `ResultadoPartidaNotifierTest`, `JugadorServiceMatchResultTest` (jugador-service), dos casos en `PartidaServiceTest` y `pendientesDeNotificar` en `RepositoriosJpaTest`.
+  - Tests: `ResultadoPartidaNotifierTest`, `JugadorServiceMatchResultTest` (jugador-service), dos casos en `PartidaServiceTest`, `pendientesDeNotificar` en `RepositoriosJpaTest` y `MarcarResultadoDespuesDelCommitTest`.
+  - **Corrección (2026-11-30):** `marcarResultadoNotificado` se llama desde `afterCommit`, con la transacción de la partida ya cerrada; con la propagación por defecto fallaba (`TransactionRequiredException`), el resultado quedaba pendiente y se reenviaba en el pedido siguiente (jugador-service lo ignoraba por idempotencia). Ahora usa `REQUIRES_NEW`. Se detectó al seguir un pedido por correlationId en los logs.
   - **Al desplegar:** sin backfill. Las partidas terminadas antes quedan con `resultado_notificado = NULL` y no se reenvían. El orden de despliegue de ingame y jugador-service no importa: cada uno tolera la versión anterior del otro.
 
 ---

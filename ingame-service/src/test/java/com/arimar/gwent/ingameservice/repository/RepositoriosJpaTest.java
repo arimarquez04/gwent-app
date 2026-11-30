@@ -153,7 +153,7 @@ class RepositoriosJpaTest {
     }
 
     @Test
-    @DisplayName("findPendientesDeNotificar y marcarResultadoNotificado (DT-11)")
+    @DisplayName("findPendientesDeNotificar: solo terminadas con el resultado pendiente (DT-11)")
     void pendientesDeNotificar() {
         Mazo m1 = mazo(J1, Faccion.NILFGAARD, EstadoMazo.ACTIVO, false);
         Mazo m2 = mazo(J2, Faccion.MONSTRUOS, EstadoMazo.ACTIVO, false);
@@ -167,10 +167,8 @@ class RepositoriosJpaTest {
         em.flush();
 
         assertThat(partidaRepo.findPendientesDeNotificar(EstadoPartida.TERMINADA, J2)).containsExactly(pendiente);
-
-        assertThat(partidaRepo.marcarResultadoNotificado(pendiente.getId())).isEqualTo(1);
-        em.clear();
-        assertThat(partidaRepo.findPendientesDeNotificar(EstadoPartida.TERMINADA, J1)).isEmpty();
+        // marcarResultadoNotificado corre en su propia transacción (REQUIRES_NEW) y no ve los datos de este test, que
+        // no se confirman: se prueba con transacciones reales en MarcarResultadoDespuesDelCommitTest.
     }
 
     @Test
