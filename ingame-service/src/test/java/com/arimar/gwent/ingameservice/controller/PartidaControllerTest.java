@@ -85,6 +85,19 @@ class PartidaControllerTest {
         }
 
         @Test
+        @DisplayName("PC-20 GET /partidas/activa va a getPartidaActiva, no a /{id}")
+        void activa() throws Exception {
+            when(service.getPartidaActiva(J1)).thenReturn(dto());
+
+            mvc.perform(get(BASE + "/activa").with(como(J1)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.id").value(5));
+
+            verify(service).getPartidaActiva(J1);
+            verify(service, never()).getPartida(any(), any());
+        }
+
+        @Test
         @DisplayName("PC-03 GET /partidas/{id} → 200")
         void consultar() throws Exception {
             when(service.getPartida(J1, 5L)).thenReturn(dto());

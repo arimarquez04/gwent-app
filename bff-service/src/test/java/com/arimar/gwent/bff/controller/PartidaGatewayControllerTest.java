@@ -58,6 +58,19 @@ class PartidaGatewayControllerTest {
     }
 
     @Test
+    @DisplayName("BF-09 GET /activa delega en getPartidaActiva")
+    void partidaActiva() throws Exception {
+        when(client.getPartidaActiva()).thenReturn(ok());
+
+        mvc.perform(get(BASE + "/activa").with(jwt()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(7));
+
+        verify(client).getPartidaActiva();
+        verify(client, never()).getPartida(any());
+    }
+
+    @Test
     @DisplayName("BF-05 GET /{id} delega en el cliente y devuelve la respuesta de ingame")
     void getPartida() throws Exception {
         when(client.getPartida(7L)).thenReturn(ok());

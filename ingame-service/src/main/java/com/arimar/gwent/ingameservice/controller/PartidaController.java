@@ -32,6 +32,17 @@ public class PartidaController {
                 .build();
     }
 
+    /** Partida en curso del actor (404 si no tiene). Ruta literal: Spring la prefiere a /{id}. */
+    @GetMapping("/activa")
+    public GenericResponseDTO<PartidaDTO> getPartidaActiva() {
+        var actor = actorResolver.currentActor();
+        return GenericResponseDTO.<PartidaDTO>builder()
+                .serviceOrigin(serviceName)
+                .data(service.getPartidaActiva(actor.getUserId()))
+                .status(HttpStatus.OK.value())
+                .build();
+    }
+
     @GetMapping("/{id}")
     public GenericResponseDTO<PartidaDTO> getPartida(@PathVariable Long id) {
         var actor = actorResolver.currentActor();

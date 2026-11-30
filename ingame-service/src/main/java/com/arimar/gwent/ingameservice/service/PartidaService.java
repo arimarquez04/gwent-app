@@ -126,6 +126,17 @@ public class PartidaService {
         return buildPartidaDTO(partida, jugadorId);
     }
 
+    /**
+     * Partida no terminada del jugador (como máximo hay una). La necesita el cliente web: quien envió un desafío no
+     * recibe el partidaId cuando el rival lo acepta, y nadie lo conserva al recargar la página. 404 si no tiene.
+     */
+    public PartidaDTO getPartidaActiva(UUID jugadorId) {
+        Partida partida = partidaRepo.findActiveByJugadorId(EstadoPartida.TERMINADA, jugadorId).stream()
+                .findFirst()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No active match"));
+        return buildPartidaDTO(partida, jugadorId);
+    }
+
     @Transactional
     public PartidaDTO mulligan(UUID jugadorId, Long partidaId, MulliganRequest req) {
         Partida partida = findPartida(partidaId);

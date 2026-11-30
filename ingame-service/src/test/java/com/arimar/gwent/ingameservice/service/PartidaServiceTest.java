@@ -468,6 +468,24 @@ class PartidaServiceTest {
         void inexistente() {
             assertStatus(() -> service.getPartida(J1, 777L), NOT_FOUND, "Match not found");
         }
+
+        @Test
+        @DisplayName("PS-G04 getPartidaActiva devuelve la partida no terminada del jugador, desde su perspectiva")
+        void activa() {
+            Partida p = enJuego();
+            when(partidaRepo.findActiveByJugadorId(EstadoPartida.TERMINADA, J2)).thenReturn(List.of(p));
+
+            PartidaDTO dto = service.getPartidaActiva(J2);
+
+            assertThat(dto.getId()).isEqualTo(p.getId());
+            assertThat(dto.getYo().getJugadorId()).isEqualTo(J2);
+        }
+
+        @Test
+        @DisplayName("PS-G05 getPartidaActiva sin partida en curso → 404")
+        void sinActiva() {
+            assertStatus(() -> service.getPartidaActiva(J1), NOT_FOUND, "No active match");
+        }
     }
 
     // ==================== mulligan ====================

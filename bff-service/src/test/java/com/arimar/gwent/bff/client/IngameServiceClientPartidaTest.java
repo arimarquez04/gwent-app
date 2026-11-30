@@ -59,6 +59,8 @@ class IngameServiceClientPartidaTest {
     /** Operación, método HTTP, URL esperada y body esperado. */
     static Stream<Arguments> operaciones() {
         return Stream.of(
+                arguments("getPartidaActiva", HttpMethod.GET, BASE + "/activa", null,
+                        (Function<IngameServiceClient, ?>) IngameServiceClient::getPartidaActiva),
                 arguments("getPartida", HttpMethod.GET, BASE + "/7", null,
                         (Function<IngameServiceClient, ?>) c -> c.getPartida(7L)),
                 arguments("mulligan", HttpMethod.POST, BASE + "/7/mulligan", MULLIGAN,

@@ -16,6 +16,12 @@ public class PartidaGatewayController {
 
     private final IngameServiceClient ingameClient;
 
+    /** Partida en curso del jugador autenticado; 404 si no tiene. */
+    @GetMapping("/activa")
+    public GenericResponseDTO<PartidaDTO> getPartidaActiva() {
+        return ingameClient.getPartidaActiva();
+    }
+
     @GetMapping("/{id}")
     public GenericResponseDTO<PartidaDTO> getPartida(@PathVariable Long id) {
         return ingameClient.getPartida(id);
