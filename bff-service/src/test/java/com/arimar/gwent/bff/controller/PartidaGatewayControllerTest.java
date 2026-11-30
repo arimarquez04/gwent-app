@@ -10,8 +10,6 @@ import com.arimar.gwent.common.response.GenericResponseDTO;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
-import org.springframework.boot.autoconfigure.web.client.RestClientAutoConfiguration;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
@@ -34,8 +32,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @WebMvcTest(PartidaGatewayController.class)
 @Import(SecurityConfig.class)
-// GwentMsApplication importa CommonsCommunicationAutoConfig, que también aplica al slice y necesita un RestClient.Builder.
-@ImportAutoConfiguration(RestClientAutoConfiguration.class)
 @DisplayName("PartidaGatewayController (BFF)")
 class PartidaGatewayControllerTest {
 

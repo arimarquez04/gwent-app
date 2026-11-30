@@ -9,8 +9,6 @@ import com.arimar.gwent.contracts.auth.response.TokenResponse;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
-import org.springframework.boot.autoconfigure.web.client.RestClientAutoConfiguration;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
@@ -28,7 +26,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** Registro y login del BFF (DT-06: el login respondía 202 con status 201 en el body). */
 @WebMvcTest(AuthControllerImpl.class)
 @Import(SecurityConfig.class)
-@ImportAutoConfiguration(RestClientAutoConfiguration.class)
 @DisplayName("AuthControllerImpl (BFF)")
 class AuthControllerTest {
 
