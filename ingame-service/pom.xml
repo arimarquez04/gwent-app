@@ -10,7 +10,7 @@
 	</parent>
 	<groupId>com.arimar.gwent</groupId>
 	<artifactId>ingame-service</artifactId>
-	<version>0.0.1-SNAPSHOT</version>
+	<version>0.1.0</version>
 	<name>ingame-service</name>
 	<description>Gwent in-game service: card catalog, player collections, decks</description>
 

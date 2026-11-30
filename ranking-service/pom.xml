@@ -10,7 +10,7 @@
 	</parent>
 	<groupId>com.arimar.gwent</groupId>
 	<artifactId>ranking-service</artifactId>
-	<version>0.0.1-SNAPSHOT</version>
+	<version>0.1.0</version>
 	<name>ranking-service</name>
 	<description>Ranking and leaderboard service for Gwent MS</description>
 

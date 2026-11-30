@@ -14,7 +14,7 @@
 
 	<groupId>com.arimar.gwent</groupId>
 	<artifactId>bff</artifactId>
-	<version>0.0.1-SNAPSHOT</version>
+	<version>0.1.0</version>
 	<name>bff-service</name>
 	<packaging>jar</packaging>
 
