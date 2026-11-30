@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Solo log a archivo: con transporte stdio, stdout pertenece al protocolo MCP y cualquier línea de log ahí corta la
+  conexión con Claude. Los includes son los de Spring Boot: mismo formato y rotación que los microservicios.
+  El archivo lo define logging.file.name (application.yml).
+-->
+<configuration>
+    <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+    <include resource="org/springframework/boot/logging/logback/file-appender.xml"/>
+
+    <root level="INFO">
+        <appender-ref ref="FILE"/>
+    </root>
+</configuration>

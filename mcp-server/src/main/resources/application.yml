@@ -1,0 +1,26 @@
+spring:
+  application:
+    name: gwent-mcp
+  main:
+    # Transporte stdio: no hace falta servidor web, y el banner de Spring en stdout rompería el protocolo
+    web-application-type: none
+    banner-mode: off
+  ai:
+    mcp:
+      server:
+        name: gwent
+        # La versión del pom (Spring Boot reemplaza @...@ al empaquetar)
+        version: "@project.version@"
+        type: SYNC
+        stdio: true
+        # Lo que Claude lee al conectarse, antes de usar cualquier tool
+        instructions: >
+          Servidor de Gwent MS, un juego de cartas por turnos (tres filas, dos vidas, una mano para toda la partida).
+          Cada instancia juega con una sola cuenta, configurada por el usuario. Usá "ping" para comprobar la conexión.
+
+logging:
+  # stdout es del protocolo MCP: logback-spring.xml solo escribe a este archivo, nunca a la consola
+  file:
+    name: ${GWENT_MCP_LOG:${LOCALAPPDATA:${java.io.tmpdir}}/GwentMS/logs/mcp-server.log}
+  level:
+    root: INFO
