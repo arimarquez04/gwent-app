@@ -391,6 +391,25 @@ class PartidaEscenariosTest {
     }
 
     @Test
+    @DisplayName("ES-13 un jugador abandona después de ganar la ronda 1: gana el rival y se notifica una vez (DT-12)")
+    void abandonoAMitad() {
+        empezar(mazoDe(J1, null, unidad("Soldado", CUERPO_A_CUERPO, 5), 14),
+                mazoDe(J2, null, unidad("Recluta", CUERPO_A_CUERPO, 2), 14));
+        juega(J1, "Soldado");
+        pasa(J2);
+        pasa(J1);
+        assertThat(ronda(1).getGanadorId()).isEqualTo(J1);
+
+        service.abandonar(J1, p.getId());
+        invariantes();
+
+        assertThat(p.getEstado()).isEqualTo(EstadoPartida.TERMINADA);
+        assertThat(p.getGanadorId()).isEqualTo(J2);
+        assertThat(vista(J2).getAbandonadaPor()).isEqualTo(J1);
+        verify(jugadorClient, times(1)).reportMatchResult(p.getId(), J1, J2, J2, false);
+    }
+
+    @Test
     @DisplayName("ES-12 jugadores sin cartas en mano ni mazo: la partida termina pasando, sin errores")
     void sinCartas() {
         empezar(mazoDe(J1, null, unidad("Soldado", CUERPO_A_CUERPO, 3), 1),

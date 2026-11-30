@@ -25,7 +25,7 @@ Este archivo centraliza toda la deuda técnica y las limitaciones conocidas del 
 | [DT-09](#dt-09) | Registro sin rollback: si `jugador-service` falla, el usuario queda sin perfil | **Media** | `bff-service`, `jugador-service` | `auth-registro-login` |
 | [DT-10](#dt-10) | ~~Partida que termina por `usar-lider` no notifica el resultado~~ (resuelto) | Alta | `ingame-service` | `ingame-ciclo-partida` |
 | [DT-11](#dt-11) | ~~Notificación de resultado best-effort, previa al commit y no idempotente~~ (resuelto; el reintento programado espera a DT-13) | Media | `ingame-service`, `jugador-service` | `ingame-ciclo-partida` |
-| [DT-12](#dt-12) | Sin abandono, rendición ni timeout de partida | Media | `ingame-service` | `ingame-ciclo-partida` |
+| [DT-12](#dt-12) | ~~Sin abandono, rendición ni timeout de partida~~ (abandono resuelto; timeout pendiente) | Media | `ingame-service` | `ingame-ciclo-partida` |
 | [DT-13](#dt-13) | `match-result` y creación de partida aceptan cualquier JWT de jugador | **Alta** (según exposición de red) | `jugador-service`, `ingame-service` | `ingame-ciclo-partida` |
 | [DT-14](#dt-14) | ~~Copias por carta en el mazo sin validar; el catálogo no alcanza para 22 unidades~~ (resuelto; mínimo en 10 hasta ampliar el catálogo) | Alta | `ingame-service` | `ingame-mazos-y-cartas` |
 | [DT-15](#dt-15) | ~~Editar el líder de un mazo cambia el líder de la partida en curso~~ (resuelto) | Alta | `ingame-service` | `ingame-mazos-y-cartas` |
@@ -184,7 +184,7 @@ Este archivo centraliza toda la deuda técnica y las limitaciones conocidas del 
 - **Descripción:** Una partida solo termina jugándose. Si un jugador deja de responder, ambos quedan bloqueados para crear partidas nuevas porque se permite una sola partida activa por jugador.
 - **Fuente:** `EstadoPartida`, `PartidaController`, `PartidaService.createPartida()` (validación de partida activa)
 - **Corrección sugerida:** Endpoint de rendición y/o expiración por inactividad que deje la partida `TERMINADA` con ganador.
-- **Estado:** Conocido.
+- **Estado:** **Parcial (2026-11-30).** Resuelto el abandono: `POST /api/v1/partidas/{id}/abandonar` (BFF) → `POST /ingame/v1/partidas/{id}/abandonar`. Cualquier participante, en `MULLIGAN` o `EN_CURSO`, sin importar el turno: la partida queda `TERMINADA`, gana el rival, se guarda `abandonadaPor` (columna `abandonada_por`, también en el DTO) y el resultado se notifica como cualquier otro (DT-11). 409 si ya terminó. **Pendiente:** expiración por inactividad; necesita un job, y el job no puede notificar el resultado sin autenticación entre servicios (DT-13).
 
 ---
 

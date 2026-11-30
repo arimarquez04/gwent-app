@@ -75,6 +75,7 @@ class PartidaGatewayControllerTest {
         when(client.jugarCarta(any(), any())).thenReturn(ok());
         when(client.pasar(any())).thenReturn(ok());
         when(client.usarLider(any(), any())).thenReturn(ok());
+        when(client.abandonar(any())).thenReturn(ok());
 
         mvc.perform(post(BASE + "/7/mulligan").with(jwt()).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"cartaPartidaIds\":[1,2]}")).andExpect(status().isOk());
@@ -82,11 +83,13 @@ class PartidaGatewayControllerTest {
                 .content("{\"cartaPartidaId\":42,\"fila\":\"ASEDIO\"}")).andExpect(status().isOk());
         mvc.perform(post(BASE + "/7/pasar").with(jwt())).andExpect(status().isOk());
         mvc.perform(post(BASE + "/7/usar-lider").with(jwt())).andExpect(status().isOk());
+        mvc.perform(post(BASE + "/7/abandonar").with(jwt())).andExpect(status().isOk());
 
         verify(client).mulligan(eq(7L), argThat(r -> r.getCartaPartidaIds().size() == 2));
         verify(client).jugarCarta(eq(7L), argThat(r -> r.getCartaPartidaId() == 42L && "ASEDIO".equals(r.getFila())));
         verify(client).pasar(7L);
         verify(client).usarLider(7L, null);
+        verify(client).abandonar(7L);
     }
 
     // Regresión DT-19: antes fallaba (ver docs/deuda-tecnica.md#dt-19).

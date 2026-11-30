@@ -190,6 +190,16 @@ public class IngameServiceClient {
         throw errorMapper.toException(cfg.getName(), url, response.httpStatus(), response.error());
     }
 
+    public GenericResponseDTO<PartidaDTO> abandonar(Long id) {
+        String url = cfg.getBaseUrl() + cfg.getPartidasUrl() + "/" + id + "/abandonar";
+        ServiceCallResponse<PartidaDTO> response = invoker.exchange(
+                HttpMethod.POST, url, null, Map.of(),
+                new ParameterizedTypeReference<>() {}
+        );
+        if (response.isOk()) return response.ok();
+        throw errorMapper.toException(cfg.getName(), url, response.httpStatus(), response.error());
+    }
+
     public GenericResponseDTO<PartidaDTO> pasar(Long id) {
         String url = cfg.getBaseUrl() + cfg.getPartidasUrl() + "/" + id + "/pasar";
         ServiceCallResponse<PartidaDTO> response = invoker.exchange(

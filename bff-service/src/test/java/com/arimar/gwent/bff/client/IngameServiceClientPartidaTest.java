@@ -68,7 +68,9 @@ class IngameServiceClientPartidaTest {
                 arguments("pasar", HttpMethod.POST, BASE + "/7/pasar", null,
                         (Function<IngameServiceClient, ?>) c -> c.pasar(7L)),
                 arguments("usarLider", HttpMethod.POST, BASE + "/7/usar-lider", LIDER,
-                        (Function<IngameServiceClient, ?>) c -> c.usarLider(7L, LIDER)));
+                        (Function<IngameServiceClient, ?>) c -> c.usarLider(7L, LIDER)),
+                arguments("abandonar", HttpMethod.POST, BASE + "/7/abandonar", null,
+                        (Function<IngameServiceClient, ?>) c -> c.abandonar(7L)));
     }
 
     private void responde(ServiceCallResponse<PartidaDTO> r) {

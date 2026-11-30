@@ -74,6 +74,17 @@ public class PartidaController {
                 .build();
     }
 
+    /** Abandonar (rendirse): el actor pierde y gana el rival (DT-12). */
+    @PostMapping("/{id}/abandonar")
+    public GenericResponseDTO<PartidaDTO> abandonar(@PathVariable Long id) {
+        var actor = actorResolver.currentActor();
+        return GenericResponseDTO.<PartidaDTO>builder()
+                .serviceOrigin(serviceName)
+                .data(service.abandonar(actor.getUserId(), id))
+                .status(HttpStatus.OK.value())
+                .build();
+    }
+
     @PostMapping("/{id}/usar-lider")
     public GenericResponseDTO<PartidaDTO> usarLider(@PathVariable Long id,
                                                       @RequestBody(required = false) UsarLiderRequest request) {

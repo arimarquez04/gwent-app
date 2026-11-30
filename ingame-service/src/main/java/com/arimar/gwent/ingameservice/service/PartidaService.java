@@ -375,6 +375,31 @@ public class PartidaService {
         return buildPartidaDTO(partida, jugadorId);
     }
 
+    /**
+     * Abandono (rendición): el actor pierde y gana el rival (DT-12). Vale en MULLIGAN y EN_CURSO, sin importar de
+     * quién sea el turno. El resultado se registra en jugador-service como cualquier partida terminada.
+     */
+    @Transactional
+    public PartidaDTO abandonar(UUID jugadorId, Long partidaId) {
+        Partida partida = findPartida(partidaId);
+        validateJugadorEnPartida(jugadorId, partida);
+        if (partida.getEstado() == EstadoPartida.TERMINADA) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Match is already finished");
+        }
+
+        UUID rival = jugadorId.equals(partida.getJugadorUnoId()) ? partida.getJugadorDosId() : partida.getJugadorUnoId();
+        partida.setEstado(EstadoPartida.TERMINADA);
+        partida.setAbandonadaPor(jugadorId);
+        partida.setGanadorId(rival);
+        partida.setEmpate(false);
+        partida.setFinishedAt(LocalDateTime.now());
+        log.info("[P-{}] Partida TERMINADA por abandono de {} — Ganador: {}", partida.getId(), jugadorId, rival);
+
+        notificador.alTerminar(partida);
+        partidaRepo.save(partida);
+        return buildPartidaDTO(partida, jugadorId);
+    }
+
     // ==================== INTERNAL METHODS ====================
 
     private void repartirCartas(Partida partida, UUID jugadorId, Mazo mazo) {
@@ -616,6 +641,7 @@ public class PartidaService {
                 .rondas(rondasDTO)
                 .climaEnCampo(climaEnCampo)
                 .ganadorId(partida.getGanadorId())
+                .abandonadaPor(partida.getAbandonadaPor())
                 .empate(partida.isEmpate())
                 .createdAt(partida.getCreatedAt())
                 .finishedAt(partida.getFinishedAt())

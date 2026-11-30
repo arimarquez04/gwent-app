@@ -77,6 +77,10 @@ public class Partida {
     @Column(name = "ganador_id")
     private UUID ganadorId;
 
+    /** Participante que abandonó la partida, o null si terminó jugándose (DT-12). El ganador es el otro. */
+    @Column(name = "abandonada_por")
+    private UUID abandonadaPor;
+
     @Column(nullable = false)
     private boolean empate;
 

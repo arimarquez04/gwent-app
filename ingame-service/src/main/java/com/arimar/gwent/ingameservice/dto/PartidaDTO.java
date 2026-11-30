@@ -23,6 +23,7 @@ public class PartidaDTO {
     private List<RondaDTO> rondas;
     private List<CartaPartidaDTO> climaEnCampo;
     private UUID ganadorId;
+    private UUID abandonadaPor;   // quién abandonó, si terminó por abandono (DT-12)
     private boolean empate;
 
     private LocalDateTime createdAt;

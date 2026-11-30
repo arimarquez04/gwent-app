@@ -130,6 +130,17 @@ class PartidaControllerTest {
         }
 
         @Test
+        @DisplayName("PC-18 POST /abandonar sin body → 200; el actor sale del JWT (DT-12)")
+        void abandonar() throws Exception {
+            when(service.abandonar(J1, 5L)).thenReturn(dto());
+
+            mvc.perform(post(BASE + "/5/abandonar").with(como(J1)))
+                    .andExpect(status().isOk());
+
+            verify(service).abandonar(J1, 5L);
+        }
+
+        @Test
         @DisplayName("PC-09 POST /usar-lider sin body → 200 y el servicio recibe null")
         void usarLiderSinBody() throws Exception {
             when(service.usarLider(any(), any(), any())).thenReturn(dto());

@@ -166,6 +166,7 @@ CREATE TABLE gw_partida (
     jugador_uno_mulligan     TINYINT(1)   NOT NULL DEFAULT 0,
     jugador_dos_mulligan     TINYINT(1)   NOT NULL DEFAULT 0,
     ganador_id               VARCHAR(36)  NULL,
+    abandonada_por           VARCHAR(36)  NULL,
     empate                   TINYINT(1)   NOT NULL DEFAULT 0,
     lider_usado_jugador_uno  TINYINT(1)   NOT NULL DEFAULT 0,
     lider_usado_jugador_dos  TINYINT(1)   NOT NULL DEFAULT 0,

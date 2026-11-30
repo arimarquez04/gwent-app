@@ -38,6 +38,12 @@ public class PartidaGatewayController {
         return ingameClient.pasar(id);
     }
 
+    /** Abandonar la partida: el actor pierde y gana el rival. */
+    @PostMapping("/{id}/abandonar")
+    public GenericResponseDTO<PartidaDTO> abandonar(@PathVariable Long id) {
+        return ingameClient.abandonar(id);
+    }
+
     @PostMapping("/{id}/usar-lider")
     public GenericResponseDTO<PartidaDTO> usarLider(@PathVariable Long id,
                                                      @RequestBody(required = false) UsarLiderRequest request) {

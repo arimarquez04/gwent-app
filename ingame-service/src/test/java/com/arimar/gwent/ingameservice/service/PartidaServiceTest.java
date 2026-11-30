@@ -1207,6 +1207,82 @@ class PartidaServiceTest {
         }
     }
 
+    // ==================== abandonar (DT-12) ====================
+
+    @Nested
+    @DisplayName("abandonar (DT-12)")
+    class Abandonar {
+
+        private final Partida p = enJuego();
+
+        @Test
+        @DisplayName("AB-01 J1 abandona en curso: TERMINADA, gana J2, se registra quién abandonó y se notifica")
+        void j1Abandona() {
+            PartidaDTO dto = service.abandonar(J1, p.getId());
+
+            assertThat(p.getEstado()).isEqualTo(EstadoPartida.TERMINADA);
+            assertThat(p.getGanadorId()).isEqualTo(J2);
+            assertThat(p.getAbandonadaPor()).isEqualTo(J1);
+            assertThat(p.isEmpate()).isFalse();
+            assertThat(p.getFinishedAt()).isNotNull();
+            assertThat(dto.getAbandonadaPor()).isEqualTo(J1);
+            assertThat(dto.getGanadorId()).isEqualTo(J2);
+            verify(jugadorClient, times(1)).reportMatchResult(p.getId(), J1, J2, J2, false);
+        }
+
+        @Test
+        @DisplayName("AB-02 si abandona J2, gana J1")
+        void j2Abandona() {
+            service.abandonar(J2, p.getId());
+
+            assertThat(p.getGanadorId()).isEqualTo(J1);
+            assertThat(p.getAbandonadaPor()).isEqualTo(J2);
+        }
+
+        @Test
+        @DisplayName("AB-03 se puede abandonar durante el mulligan")
+        void enMulligan() {
+            p.setEstado(EstadoPartida.MULLIGAN);
+
+            service.abandonar(J1, p.getId());
+
+            assertThat(p.getEstado()).isEqualTo(EstadoPartida.TERMINADA);
+        }
+
+        @Test
+        @DisplayName("AB-04 no exige turno: se puede abandonar mientras juega el rival")
+        void sinTurno() {
+            p.setTurnoJugadorId(J2);
+
+            assertThatCode(() -> service.abandonar(J1, p.getId())).doesNotThrowAnyException();
+        }
+
+        @Test
+        @DisplayName("AB-05 una partida ya terminada → 409 y no se notifica de nuevo")
+        void yaTerminada() {
+            p.setEstado(EstadoPartida.TERMINADA);
+
+            assertStatus(() -> service.abandonar(J1, p.getId()), CONFLICT, "already finished");
+            verifyNoInteractions(jugadorClient);
+        }
+
+        @Test
+        @DisplayName("AB-06 un no participante → 404")
+        void noParticipante() {
+            assertStatus(() -> service.abandonar(AJENO, p.getId()), NOT_FOUND, "Match not found");
+        }
+
+        @Test
+        @DisplayName("AB-07 después de abandonar no se puede jugar ni volver a abandonar")
+        void despues() {
+            CartaPartida carta = relleno(p, J1);
+            service.abandonar(J1, p.getId());
+
+            assertStatus(() -> service.jugarCarta(J1, p.getId(), req(carta)), CONFLICT, "not in progress");
+            assertStatus(() -> service.abandonar(J2, p.getId()), CONFLICT, "already finished");
+        }
+    }
+
     // ==================== resolución de ronda ====================
 
     @Nested

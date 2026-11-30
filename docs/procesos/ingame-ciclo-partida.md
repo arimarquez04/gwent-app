@@ -87,6 +87,8 @@ stateDiagram-v2
     EN_CURSO --> EN_CURSO : jugar-carta / usar-lider / pasar<br/>(cambia turno)
     EN_CURSO --> EN_CURSO : ambos pasaron y nadie llegó a 0 vidas<br/>(resolverRonda → ronda+1)
     EN_CURSO --> TERMINADA : ambos pasaron y alguien llegó a 0 vidas
+    MULLIGAN --> TERMINADA : abandonar (gana el rival)
+    EN_CURSO --> TERMINADA : abandonar (gana el rival)
 
     TERMINADA --> [*] : notificarResultado → jugador-service
 ```
@@ -98,8 +100,9 @@ stateDiagram-v2
 | `GET /{id}` | ✅ | ✅ | ✅ |
 | `mulligan` | ✅ (una vez por jugador) | 409 | 409 |
 | `jugar-carta` / `pasar` / `usar-lider` | 409 | ✅ (solo en tu turno) | 409 |
+| `abandonar` | ✅ | ✅ (sin importar el turno) | 409 |
 
-No hay transición de abandono, rendición ni expiración: una partida solo termina jugándose (ver §12, R3).
+Desde el 2026-11-30 cualquier participante puede abandonar (`POST /partidas/{id}/abandonar`): gana el rival y queda registrado en `abandonadaPor`. Sigue sin haber expiración por inactividad (§12, R3).
 
 ---
 
@@ -386,7 +389,7 @@ Para forzar el reenvío alcanza con que un participante consulte la partida (`GE
 |---|---|---|---|---|
 | R1 | ~~Si la partida termina por `usar-lider`, no se notifica a `jugador-service`.~~ **Corregido 2026-11-30**: `usarLider()` ahora llama a `notificarResultado()` igual que `jugarCarta()` y `pasar()`. Mejora pendiente: centralizar la notificación en un único punto para que una acción nueva no repita el olvido. | Era alto; resuelto. | `PartidaService.usarLider()` | [DT-10](../deuda-tecnica.md#dt-10) |
 | R2 | ~~Resultado no garantizado: best-effort, antes del commit, sin idempotencia.~~ **Resuelto 2026-11-30** ([DT-11](../deuda-tecnica.md#dt-11)). Pendiente: reintento programado, que requiere autenticación entre servicios (DT-13). | — | — | — |
-| R3 | Sin abandono, rendición ni timeout. Un jugador inactivo bloquea al otro indefinidamente (CP-5). | Medio | Ausencia en `EstadoPartida` y `PartidaController` | Endpoint `rendirse` y/o expiración por inactividad. [DT-12](../deuda-tecnica.md#dt-12) |
+| R3 | ~~Sin abandono ni rendición.~~ **Abandono resuelto 2026-11-30** ([DT-12](../deuda-tecnica.md#dt-12)). Sigue sin haber expiración por inactividad: un jugador que no vuelve deja la partida abierta hasta que el rival abandone. | Bajo | — | Timeout con job, una vez resuelto DT-13. |
 | R4 | **`POST /api/v1/players/match-result` acepta cualquier JWT válido.** Cualquier jugador autenticado que llegue a `jugador-service` puede sumarse victorias. | **Alto** si el puerto 8082 es alcanzable desde fuera; bajo si solo el BFF está expuesto. | `jugador-service` `SecurityConfig` (`anyRequest().authenticated()`) | Restringir a llamadas de servicio (token de cliente / scope interno) o red privada. [DT-13](../deuda-tecnica.md#dt-13) |
 | R5 | `POST /ingame/v1/partidas` también acepta cualquier JWT: permite crear partidas sin desafío llamando directo a `ingame-service`. | Medio (mismo supuesto de red que R4) | `ingame-service` `SecurityConfig` | Mismo tratamiento que R4. Relacionado con [DT-03](../deuda-tecnica.md#dt-03). |
 | R6 | Sin control de concurrencia optimista (`Partida` no tiene `@Version`). Dos requests simultáneas del mismo jugador (doble clic) podrían pasar ambas la validación de turno antes del commit. | Bajo-medio. *Supuesto: no reproducido.* | `entity/Partida.java` | Agregar `@Version` y traducir `OptimisticLockException` a 409. |
