@@ -18,8 +18,13 @@ spring:
         format_sql: true
 
 logging:
+  pattern:
+    # Cada línea lleva [correlationId] [gameId#tag]: los completan los filtros de gwent-security (GwentLoggingAutoConfig).
+    # Para seguir un pedido por todos los servicios: buscar su correlationId (también vuelve al cliente en X-Correlation-Id).
+    level: "%5p [%X{correlationId:-}] [%X{user:-}]"
   level:
-    org.springframework.security: DEBUG
+    # DEBUG en org.springframework.security escribe varias líneas por pedido: activarlo solo para depurar la autenticación.
+    org.springframework.security: INFO
 springdoc:
   packages-to-scan: com.arimar.gwent.authservice
 

@@ -45,6 +45,12 @@ management:
       show-details: never
 
 logging:
+  pattern:
+    # Cada línea lleva [correlationId] [gameId#tag]: los completan los filtros de gwent-security (GwentLoggingAutoConfig).
+    # Para seguir un pedido por todos los servicios: buscar su correlationId (también vuelve al cliente en X-Correlation-Id).
+    level: "%5p [%X{correlationId:-}] [%X{user:-}]"
   level:
-    org.springframework.security: DEBUG
-    com.arimar.gwent.ingameservice.service: DEBUG
+    # DEBUG en org.springframework.security escribe varias líneas por pedido: activarlo solo para depurar la autenticación.
+    org.springframework.security: INFO
+    # Desglose del cálculo de fuerza por carta y fila (HabilidadService): poner TRACE para depurar una regla.
+    com.arimar.gwent.ingameservice.service.HabilidadService: INFO

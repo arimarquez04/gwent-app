@@ -263,7 +263,7 @@ public class HabilidadService {
                         activo.add(cp.getFilaEnCampo());
                     }
                 });
-        if (!activo.isEmpty()) log.debug("Clima activo en filas: {}", activo);
+        if (!activo.isEmpty()) log.trace("Clima activo en filas: {}", activo);
         return activo;
     }
 
@@ -291,7 +291,7 @@ public class HabilidadService {
                             tieneHorn(campo, FilaCarta.DISTANCIA),       dobleDistancia, medioClima, liderDobleEspias);
         int asedio = calcularFila(filtrarFilaUnidades(campo, FilaCarta.ASEDIO),            climaActivo, FilaCarta.ASEDIO,
                             tieneHorn(campo, FilaCarta.ASEDIO),          dobleAsedio,    medioClima, liderDobleEspias);
-        log.debug("Fuerza total: CAC={} + DIST={} + ASEDIO={} = {} [liderActivo={} dobleEspias={}]",
+        log.trace("Fuerza total: CAC={} + DIST={} + ASEDIO={} = {} [liderActivo={} dobleEspias={}]",
                 cac, dist, asedio, cac + dist + asedio, hab, liderDobleEspias);
         return cac + dist + asedio;
     }
@@ -327,14 +327,14 @@ public class HabilidadService {
                                boolean liderDobleEstaFila, boolean liderMedioClima,
                                boolean liderDobleEspias) {
         boolean hayClima = climaActivo.contains(filaActual);
-        boolean debug = log.isDebugEnabled();
+        boolean debug = log.isTraceEnabled(); // el desglose arma strings: solo si se va a escribir
 
         long moralCount = filaUnidades.stream()
                 .filter(cp -> cp.getCartaCatalogo().getHabilidad() == HabilidadCarta.REFUERZO_MORAL)
                 .count();
 
         if (debug && !filaUnidades.isEmpty()) {
-            log.debug("  [{}] {} unidad(es) | clima={} horn={} liderDoble={} medioClima={} dobleEspias={}",
+            log.trace("  [{}] {} unidad(es) | clima={} horn={} liderDoble={} medioClima={} dobleEspias={}",
                     filaActual, filaUnidades.size(), hayClima, tieneHorn,
                     liderDobleEstaFila, liderMedioClima, liderDobleEspias);
         }
@@ -349,7 +349,7 @@ public class HabilidadService {
             // Heroes are immune to all external effects
             if (cat.isEsHeroe()) {
                 sumas[0] += fuerza;
-                log.debug("    '{}' [HÉROE]: {} (inmune a todo)", cat.getNombre(), fuerza);
+                log.trace("    '{}' [HÉROE]: {} (inmune a todo)", cat.getNombre(), fuerza);
                 return;
             }
 
@@ -357,7 +357,7 @@ public class HabilidadService {
             if (hayClima) {
                 int contribucion = liderMedioClima ? (int) Math.ceil(fuerza / 2.0) : 1;
                 sumas[1] += contribucion;
-                log.debug("    '{}': {} → {} (clima{})",
+                log.trace("    '{}': {} → {} (clima{})",
                         cat.getNombre(), fuerzaBase, contribucion,
                         liderMedioClima ? " HALF_WEATHER ceil(" + fuerzaBase + "/2)" : "");
                 return;
@@ -389,7 +389,7 @@ public class HabilidadService {
 
             sumas[1] += fuerza;
             if (debug) {
-                log.debug("    '{}': {} → {}{}",
+                log.trace("    '{}': {} → {}{}",
                         cat.getNombre(), fuerzaBase, fuerza,
                         mods.length() > 0 ? " (" + mods.toString().trim() + ")" : "");
             }
@@ -403,7 +403,7 @@ public class HabilidadService {
         }
         int total = sumas[0] + sumas[1] * factor;
         if (debug && !filaUnidades.isEmpty()) {
-            log.debug("  [{}] héroes={} no-héroes={} factor={}{}{} → total={}",
+            log.trace("  [{}] héroes={} no-héroes={} factor={}{}{} → total={}",
                     filaActual, sumas[0], sumas[1], factor,
                     tieneHorn && !hayClima ? " (Horn×2)" : "",
                     liderDobleEstaFila && !hayClima ? " (Líder×2)" : "",
