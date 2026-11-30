@@ -150,16 +150,6 @@ public class IngameServiceClient {
         }
     }
 
-    public GenericResponseDTO<PartidaDTO> createPartida(CreatePartidaRequest request) {
-        String url = cfg.getBaseUrl() + cfg.getPartidasUrl();
-        ServiceCallResponse<PartidaDTO> response = invoker.exchange(
-                HttpMethod.POST, url, request, Map.of(),
-                new ParameterizedTypeReference<>() {}
-        );
-        if (response.isOk()) return response.ok();
-        throw errorMapper.toException(cfg.getName(), url, response.httpStatus(), response.error());
-    }
-
     public GenericResponseDTO<PartidaDTO> getPartida(Long id) {
         String url = cfg.getBaseUrl() + cfg.getPartidasUrl() + "/" + id;
         ServiceCallResponse<PartidaDTO> response = invoker.exchange(

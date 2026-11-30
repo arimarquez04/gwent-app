@@ -18,10 +18,10 @@ Este archivo centraliza toda la deuda técnica y las limitaciones conocidas del 
 | [DT-02](#dt-02) | Sin migraciones automáticas (Flyway / Liquibase) | Media | Todos | `00-vision-general` |
 | [DT-03](#dt-03) | `CreatePartidaRequest` requiere ambos mazoIds explícitos (temporal) | Baja | `ingame-service`, `solicitud-service` | `00-vision-general` |
 | [DT-04](#dt-04) | Carta ESPECIAL "Toque de Axii" (`ESCUDO_IMPENETRABLE`) no se puede jugar | Baja | `ingame-service` | `00-vision-general` |
-| [DT-05](#dt-05) | Estado de implementación de las 18 habilidades de líder sin confirmar | PENDIENTE | `ingame-service` | `00-vision-general` |
-| [DT-06](#dt-06) | Login devuelve HTTP 202 pero el body tiene `status: 201` | Baja | `bff-service` | `auth-registro-login` |
-| [DT-07](#dt-07) | Métodos `register()` y `login()` sin invoker en `AuthServiceClient` (código muerto) | Baja | `bff-service` | `auth-registro-login` |
-| [DT-08](#dt-08) | `AuthService` en `bff-service` es una clase vacía sin rol | Baja | `bff-service` | `auth-registro-login` |
+| [DT-05](#dt-05) | ~~Estado de implementación de las 18 habilidades de líder sin confirmar~~ (confirmado: las 18 están implementadas) | — | `ingame-service` | `00-vision-general` |
+| [DT-06](#dt-06) | ~~Login devuelve HTTP 202 pero el body tiene `status: 201`~~ (resuelto) | Baja | `bff-service` | `auth-registro-login` |
+| [DT-07](#dt-07) | ~~Métodos `register()` y `login()` sin invoker en `AuthServiceClient` (código muerto)~~ (resuelto) | Baja | `bff-service` | `auth-registro-login` |
+| [DT-08](#dt-08) | ~~`AuthService` en `bff-service` es una clase vacía sin rol~~ (resuelto) | Baja | `bff-service` | `auth-registro-login` |
 | [DT-09](#dt-09) | Registro sin rollback: si `jugador-service` falla, el usuario queda sin perfil | **Media** | `bff-service`, `jugador-service` | `auth-registro-login` |
 | [DT-10](#dt-10) | ~~Partida que termina por `usar-lider` no notifica el resultado~~ (resuelto) | Alta | `ingame-service` | `ingame-ciclo-partida` |
 | [DT-11](#dt-11) | ~~Notificación de resultado best-effort, previa al commit y no idempotente~~ (resuelto; el reintento programado espera a DT-13) | Media | `ingame-service`, `jugador-service` | `ingame-ciclo-partida` |
@@ -90,11 +90,11 @@ Este archivo centraliza toda la deuda técnica y las limitaciones conocidas del 
 ### DT-05
 **Estado de implementación de las 18 habilidades de líder sin confirmar**
 
-- **Severidad:** PENDIENTE DE CONFIRMAR
+- **Severidad:** — (sin deuda)
 - **Servicios:** `ingame-service`
 - **Descripción:** `LiderService` declara despacho por enum para las 18 habilidades `LIDER_*`. No se ha verificado si todas están implementadas o si algunas son stubs. Ver `AbilityRules.md` en la raíz del proyecto para la lista completa.
 - **Fuente:** `ingame-service/.../service/LiderService.java` — PENDIENTE revisar implementación real de cada método.
-- **Estado:** **PENDIENTE DE CONFIRMAR.**
+- **Estado:** **Confirmado y cerrado (2026-11-30).** Las 18 habilidades `LIDER_*` están implementadas: 11 activas en `LiderService.procesarLider()`, 5 pasivas (`LIDER_DOUBLE_CAC/RANGED/SIEGE/SPIES`, `LIDER_HALF_WEATHER`) aplicadas en `HabilidadService.calcularFuerzaTotal()` y 2 automáticas (`LIDER_CANCEL_LEADER` al crear la partida, `LIDER_DRAW_EXTRA` al terminar el mulligan) en `PartidaService`. Ninguna es un stub. Lo prueban `LiderServiceTest` (incluye un control de que el enum tiene exactamente 18) y los casos PS-C15/C16 y PS-M12 a M14 de `PartidaServiceTest`. Los bugs que aparecieron al probarlas (LS-53, LS-63) se arreglaron en DT-19.
 
 ---
 
@@ -106,7 +106,7 @@ Este archivo centraliza toda la deuda técnica y las limitaciones conocidas del 
 - **Descripción:** El método `login()` en `bff-service/AuthControllerImpl` tiene `@ResponseStatus(HttpStatus.ACCEPTED)` (HTTP 202), pero construye el `GenericResponseDTO` con `status(HttpStatus.CREATED.value())` (201). El cliente recibe HTTP 202 en los headers pero lee 201 en el campo `status` del body JSON.
 - **Fuente:** `bff-service/src/main/java/com/arimar/gwent/bff/controller/AuthControllerImpl.java`, método `login()`
 - **Corrección sugerida:** Cambiar a `@ResponseStatus(HttpStatus.OK)` y `status(HttpStatus.OK.value())`, consistente con el comportamiento esperado de un login.
-- **Estado:** Conocido. Sin impacto funcional, pero confunde al cliente.
+- **Estado:** **Resuelto (2026-11-30).** El login responde 200 en el header y en el body, como ya decía su `@ApiResponse` de Swagger. Test: `AuthControllerTest`.
 
 ---
 
@@ -118,7 +118,7 @@ Este archivo centraliza toda la deuda técnica y las limitaciones conocidas del 
 - **Descripción:** `AuthServiceClient` tiene dos versiones de cada operación: `register()` / `registerWithInvoker()` y `login()` / `loginWithInvoker()`. Las versiones sin invoker usan `RestClient` directamente, sin manejo de errores ni logging centralizado, y nunca son llamadas. Son código muerto.
 - **Fuente:** `bff-service/src/main/java/com/arimar/gwent/bff/client/AuthServiceClient.java`
 - **Corrección sugerida:** Eliminar `register()` y `login()` (los que no usan invoker).
-- **Estado:** Conocido.
+- **Estado:** **Resuelto (2026-11-30).** Se quitaron `register()` y `login()` con `RestClient` propio (y el `RestClient.Builder` y `ObjectMapper` que solo usaban ellos); `registerWithInvoker()` y `loginWithInvoker()` pasaron a llamarse `register()` y `login()`. También se quitaron `IngameServiceClient.createPartida()` y el DTO `CreatePartidaRequest` del BFF, sin uso desde que la creación de partidas quedó en solicitud-service.
 
 ---
 
@@ -130,7 +130,7 @@ Este archivo centraliza toda la deuda técnica y las limitaciones conocidas del 
 - **Descripción:** Existe `bff-service/.../service/AuthService.java` anotada con `@Service` pero sin ningún método ni lógica. Es una clase stub que no cumple ninguna función. El `AuthControllerImpl` la recibe por inyección pero no la usa.
 - **Fuente:** `bff-service/src/main/java/com/arimar/gwent/bff/service/AuthService.java`
 - **Corrección sugerida:** Eliminar la clase y remover la inyección en `AuthControllerImpl`.
-- **Estado:** Conocido.
+- **Estado:** **Resuelto (2026-11-30).** Se borró `bff-service/.../service/AuthService.java` y su inyección en `AuthControllerImpl`.
 
 ---
 

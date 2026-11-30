@@ -129,12 +129,12 @@ El campo `identifier` acepta tres formatos (la lógica de detección está en `A
 
 ### 4.4 Login — Salida exitosa
 
-**HTTP 202 Accepted** *(ver nota de inconsistencia en §9)*
+**HTTP 200 OK** (hasta el 2026-11-30 respondía 202 con `status: 201` en el body, DT-06)
 
 ```json
 {
   "serviceOrigin": "bff-service",
-  "status": 201,
+  "status": 200,
   "data": {
     "accessToken": "<JWT RS256>",
     "tokenType": "Bearer",
@@ -165,7 +165,7 @@ sequenceDiagram
         BFF-->>C: 400 — ErrorDTO (campos inválidos)
     end
 
-    BFF->>ASC: registerWithInvoker(RegisterRequest)
+    BFF->>ASC: register(RegisterRequest)
     ASC->>AUTH: POST http://localhost:8085/auth/v1/register<br/>(vía GenericRestInvoker [commons])
 
     AUTH->>DB_U: existsByUsername(username)
@@ -228,7 +228,7 @@ sequenceDiagram
         BFF-->>C: 400 — ErrorDTO
     end
 
-    BFF->>ASC: loginWithInvoker(LoginRequest)
+    BFF->>ASC: login(LoginRequest)
     ASC->>AUTH: POST http://localhost:8085/auth/v1/login
 
     AUTH->>AUTH: findByIdentifier(identifier)
@@ -251,7 +251,7 @@ sequenceDiagram
     AUTH-->>ASC: 200 — GenericResponseDTO<TokenResponse>
     ASC-->>BFF: TokenResponse
 
-    BFF-->>C: 202 — GenericResponseDTO<TokenResponse>
+    BFF-->>C: 200 — GenericResponseDTO<TokenResponse>
 ```
 
 ---
@@ -317,9 +317,9 @@ Los ítems de deuda asociados a este proceso están centralizados en [docs/deuda
 
 | ID | Descripción breve |
 |---|---|
-| [DT-06](../deuda-tecnica.md#dt-06) | Login devuelve HTTP 202 pero el body tiene `status: 201` |
-| [DT-07](../deuda-tecnica.md#dt-07) | Métodos sin invoker en `AuthServiceClient` (código muerto) |
-| [DT-08](../deuda-tecnica.md#dt-08) | `AuthService` en `bff-service` es una clase vacía sin rol |
+| [DT-06](../deuda-tecnica.md#dt-06) | ~~Login devuelve HTTP 202 pero el body tiene `status: 201`~~ (resuelto) |
+| [DT-07](../deuda-tecnica.md#dt-07) | ~~Métodos sin invoker en `AuthServiceClient` (código muerto)~~ (resuelto) |
+| [DT-08](../deuda-tecnica.md#dt-08) | ~~`AuthService` en `bff-service` es una clase vacía sin rol~~ (resuelto) |
 | [DT-09](../deuda-tecnica.md#dt-09) | Registro sin rollback: si `jugador-service` falla, el usuario queda sin perfil |
 
 **Pendiente de confirmar:**

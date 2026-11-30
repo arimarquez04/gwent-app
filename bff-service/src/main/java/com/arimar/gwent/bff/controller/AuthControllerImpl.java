@@ -4,7 +4,6 @@ import com.arimar.gwent.bff.client.AuthServiceClient;
 import com.arimar.gwent.bff.client.JugadorServiceClient;
 import com.arimar.gwent.bff.dto.auth.ChangePasswordRequest;
 import com.arimar.gwent.bff.security.ActorResolver;
-import com.arimar.gwent.bff.service.AuthService;
 import com.arimar.gwent.common.response.GenericResponseDTO;
 import com.arimar.gwent.common.utils.exception.BadRequestException;
 import com.arimar.gwent.contracts.auth.request.LoginRequest;
@@ -20,16 +19,14 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("${gwent.services.bff.v1-version}")
 public class AuthControllerImpl implements AuthController {
 
-    private final AuthService auth;
     private final AuthServiceClient authServiceClient;
     private final JugadorServiceClient jugadorServiceClient;
     private final ActorResolver actorResolver;
     @Value("${spring.application.name}")
     private String serviceOrigin;
 
-    public AuthControllerImpl(AuthService auth, AuthServiceClient authServiceClient,
-                               JugadorServiceClient jugadorServiceClient, ActorResolver actorResolver) {
-        this.auth = auth;
+    public AuthControllerImpl(AuthServiceClient authServiceClient, JugadorServiceClient jugadorServiceClient,
+                               ActorResolver actorResolver) {
         this.authServiceClient = authServiceClient;
         this.jugadorServiceClient = jugadorServiceClient;
         this.actorResolver = actorResolver;
@@ -43,7 +40,7 @@ public class AuthControllerImpl implements AuthController {
         if (bindingResult.hasErrors()) {
             throw new BadRequestException(bindingResult);
         }
-        TokenResponse tokenData = authServiceClient.registerWithInvoker(req).getData();
+        TokenResponse tokenData = authServiceClient.register(req).getData();
         jugadorServiceClient.createProfile(req.getUsername(), tokenData.getAccessToken());
         return GenericResponseDTO.<TokenResponse>builder()
                 .data(tokenData)
@@ -53,15 +50,16 @@ public class AuthControllerImpl implements AuthController {
     }
 
     @Override
-    @ResponseStatus(HttpStatus.ACCEPTED)
+    @ResponseStatus(HttpStatus.OK)
     public GenericResponseDTO<TokenResponse> login(LoginRequest req, BindingResult bindingResult) throws BadRequestException {
         if (bindingResult.hasErrors()) {
             throw new BadRequestException(bindingResult);
         }
+        // 200 en el header y en el body: antes respondía 202 con status 201 en el body (DT-06)
         return GenericResponseDTO.<TokenResponse>builder()
-                .data(authServiceClient.loginWithInvoker(req).getData())
+                .data(authServiceClient.login(req).getData())
                 .serviceOrigin(serviceOrigin)
-                .status(HttpStatus.CREATED.value())
+                .status(HttpStatus.OK.value())
                 .build();
     }
 
