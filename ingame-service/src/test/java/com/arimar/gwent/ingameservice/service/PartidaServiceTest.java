@@ -254,6 +254,19 @@ class PartidaServiceTest {
         }
 
         @Test
+        @DisplayName("PS-C07b mazo propio o rival archivado (DT-16) → 404")
+        void mazoArchivado() {
+            Mazo m1 = mazoCompleto(J1, null);
+            Mazo m2 = mazoCompleto(J2, null);
+            m1.setDeletedAt(java.time.LocalDateTime.now());
+            assertStatus(() -> service.createPartida(J1, request(m1, m2)), NOT_FOUND, "Deck not found");
+
+            m1.setDeletedAt(null);
+            m2.setDeletedAt(java.time.LocalDateTime.now());
+            assertStatus(() -> service.createPartida(J1, request(m1, m2)), NOT_FOUND, "Opponent deck not found");
+        }
+
+        @Test
         @DisplayName("PS-C08 mazo rival inexistente → 404")
         void mazoRivalInexistente() {
             Mazo m1 = mazoCompleto(J1, null);

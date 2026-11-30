@@ -117,6 +117,7 @@ CREATE TABLE gw_mazo (
     lider_id    BIGINT       NULL,
     created_at  DATETIME     NOT NULL,
     modified_at DATETIME     NULL,
+    deleted_at  DATETIME     NULL,
     PRIMARY KEY (id),
     CONSTRAINT fk_mazo_lider
         FOREIGN KEY (lider_id) REFERENCES gw_carta_catalogo (id)

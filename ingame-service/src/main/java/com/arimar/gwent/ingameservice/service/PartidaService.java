@@ -51,7 +51,7 @@ public class PartidaService {
 
         Mazo mazoUno = mazoRepo.findById(req.getMazoId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Deck not found: " + req.getMazoId()));
-        if (!mazoUno.getJugadorId().equals(jugadorId)) {
+        if (!mazoUno.getJugadorId().equals(jugadorId) || mazoUno.isArchivado()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Deck not found: " + req.getMazoId());
         }
         if (mazoUno.getEstado() != EstadoMazo.ACTIVO) {
@@ -60,7 +60,7 @@ public class PartidaService {
 
         Mazo mazoDos = mazoRepo.findById(req.getMazoOponenteId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Opponent deck not found: " + req.getMazoOponenteId()));
-        if (!mazoDos.getJugadorId().equals(req.getOponenteId())) {
+        if (!mazoDos.getJugadorId().equals(req.getOponenteId()) || mazoDos.isArchivado()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Opponent deck not found: " + req.getMazoOponenteId());
         }
         if (mazoDos.getEstado() != EstadoMazo.ACTIVO) {

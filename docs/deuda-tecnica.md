@@ -29,7 +29,7 @@ Este archivo centraliza toda la deuda técnica y las limitaciones conocidas del 
 | [DT-13](#dt-13) | `match-result` y creación de partida aceptan cualquier JWT de jugador | **Alta** (según exposición de red) | `jugador-service`, `ingame-service` | `ingame-ciclo-partida` |
 | [DT-14](#dt-14) | Copias por carta en el mazo sin validar; el catálogo no alcanza para 22 unidades | **Alta** | `ingame-service` | `ingame-mazos-y-cartas` |
 | [DT-15](#dt-15) | ~~Editar el líder de un mazo cambia el líder de la partida en curso~~ (resuelto) | Alta | `ingame-service` | `ingame-mazos-y-cartas` |
-| [DT-16](#dt-16) | Un mazo usado en una partida no se puede borrar (409 genérico) | Media | `ingame-service` | `ingame-mazos-y-cartas` |
+| [DT-16](#dt-16) | ~~Un mazo usado en una partida no se puede borrar (409 genérico)~~ (resuelto) | Media | `ingame-service` | `ingame-mazos-y-cartas` |
 | [DT-17](#dt-17) | Desbloqueo de cartas gratuito y autoservicio | Media | `ingame-service`, `bff-service` | `ingame-mazos-y-cartas` |
 | [DT-18](#dt-18) | ~~`match-result` exitoso (204) se trata como error: WARN falso en cada partida~~ (resuelto) | Media | `ingame-service`, `gwent-commons` | `plan-tests-partidas` |
 | [DT-19](#dt-19) | ~~Bugs menores de habilidades confirmados por tests (Señuelo, Scorch, Médico, máquina de estados)~~ (resuelto) | Baja | `ingame-service` | `plan-tests-partidas` |
@@ -237,7 +237,7 @@ Este archivo centraliza toda la deuda técnica y las limitaciones conocidas del 
 - **Descripción:** `gw_partida` tiene FK a `gw_mazo` sin `ON DELETE`. Borrar un mazo que se usó en cualquier partida, aunque esté terminada, falla con `DataIntegrityViolationException`, que el handler devuelve como 409 "Data integrity violation", sin explicar la causa. Como esos mazos cuentan para el límite de 3 por facción, un jugador puede quedar sin poder crear mazos nuevos en esa facción.
 - **Fuente:** `seed-data.sql` (FK de `gw_partida`), `MazoService.deleteMazo()`, `GlobalExceptionHandler`.
 - **Corrección sugerida:** Borrado lógico o estado "archivado" que no cuente para el límite; como mínimo, comprobar antes de borrar y devolver un mensaje claro.
-- **Estado:** Conocido.
+- **Estado:** **Resuelto (2026-11-30).** `DELETE` borra físicamente si el mazo nunca se usó en una partida; si se usó, lo **archiva** (`Mazo.deletedAt`, columna `deleted_at`, y `INACTIVO`). Un mazo archivado no aparece en el listado, da 404 al consultarlo, editarlo, activarlo, volver a borrarlo o usarlo en una partida nueva, y no cuenta para el límite de 3 por facción. La FK de `gw_partida` queda intacta. En ambos casos responde 204, con log `[M-{id}] Mazo borrado` o `Mazo archivado`. Tests: `MazoServiceArchivadoTest`, PS-C07b y `RepositoriosJpaTest` (H2 en modo MySQL, que verifica las consultas derivadas). Al desplegar, `ddl-auto: update` agrega la columna vacía: no hace falta backfill.
 
 ---
 

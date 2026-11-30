@@ -6,7 +6,7 @@
 | **Fecha** | 2026-11-30 |
 | **Responsable** | Arielito |
 | **Audiencia** | Quien implemente los tests de `ingame-service` (y del tramo de partidas del BFF) |
-| **Estado** | **Implementado completo (2026-11-30).** `ingame-service`: **355 tests en verde**. `bff-service`: **28 tests en verde**. Ya no queda ningún `bug-conocido`: todos los bugs de §6 se arreglaron y sus tests quedaron como regresión. La exclusión del tag en los `pom.xml` se mantiene para futuros bugs documentados. Arreglados durante la implementación y convertidos en regresión: MUSTER (DT-20), slot lateral (DT-21), el 204 de match-result (DT-18), el líder leído del mazo (DT-15) y los menores de DT-19. Pendiente opcional: §7 (`@DataJpaTest`). |
+| **Estado** | **Implementado completo (2026-11-30).** `ingame-service`: **355 tests en verde**. `bff-service`: **28 tests en verde**. Ya no queda ningún `bug-conocido`: todos los bugs de §6 se arreglaron y sus tests quedaron como regresión. La exclusión del tag en los `pom.xml` se mantiene para futuros bugs documentados. Arreglados durante la implementación y convertidos en regresión: MUSTER (DT-20), slot lateral (DT-21), el 204 de match-result (DT-18), el líder leído del mazo (DT-15) y los menores de DT-19. §7 (`@DataJpaTest`) implementado en `RepositoriosJpaTest` con H2 en modo MySQL. |
 
 ---
 
@@ -640,4 +640,5 @@ Lo que se aprendió al escribir los tests y conviene saber antes de agregar más
 | Nombres de métodos | Un método de test con el mismo nombre que un método estático importado de `PartidaFixtures` (`heroe()`, `tormentaSkellige()`) lo tapa y no compila. |
 | `@WebMvcTest` en el BFF | `GwentMsApplication` importa `CommonsCommunicationAutoConfig`, que también se aplica al slice: el test necesita `@ImportAutoConfiguration(RestClientAutoConfiguration.class)`. |
 | `HabilidadService` en `PartidaServiceTest` | Es real dentro de un `spy`: permite `verify` y `doNothing()` sin perder los cálculos verdaderos. |
+| `@DataJpaTest` con H2 | Las entidades usan `columnDefinition` de MySQL (`tinyint(1) not null default 0`) que H2 estándar rechaza. Usar H2 en modo MySQL y `@AutoConfigureTestDatabase(replace = NONE)`, como en `RepositoriosJpaTest`. |
 | OneDrive | El repo se sincroniza mientras Maven compila: si aparece un `NoClassDefFound` sin sentido, `mvn clean test`. |

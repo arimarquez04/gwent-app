@@ -49,6 +49,16 @@ public class Mazo {
 
     private LocalDateTime modifiedAt;
 
+    /**
+     * Fecha de archivado. Un mazo usado en alguna partida no se puede borrar (FK de gw_partida): al "borrarlo" se
+     * archiva. Archivado = invisible en la API y fuera del límite de mazos por facción (DT-16).
+     */
+    private LocalDateTime deletedAt;
+
+    public boolean isArchivado() {
+        return deletedAt != null;
+    }
+
     @PrePersist
     void onCreate() {
         this.createdAt = LocalDateTime.now();

@@ -11,17 +11,21 @@ import com.arimar.gwent.ingameservice.entity.MazoCarta;
 import com.arimar.gwent.ingameservice.repository.CartaCatalogoRepository;
 import com.arimar.gwent.ingameservice.repository.CartaJugadorRepository;
 import com.arimar.gwent.ingameservice.repository.MazoRepository;
+import com.arimar.gwent.ingameservice.repository.PartidaRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class MazoService {
@@ -32,10 +36,11 @@ public class MazoService {
     private final MazoRepository mazoRepo;
     private final CartaCatalogoRepository catalogoRepo;
     private final CartaJugadorRepository cartaJugadorRepo;
+    private final PartidaRepository partidaRepo;
 
     @Transactional
     public MazoDTO createMazo(UUID jugadorId, CreateMazoRequest req) {
-        if (mazoRepo.countByJugadorIdAndFaccion(jugadorId, req.getFaccion()) >= MAX_MAZOS_POR_FACCION) {
+        if (mazoRepo.countByJugadorIdAndFaccionAndDeletedAtIsNull(jugadorId, req.getFaccion()) >= MAX_MAZOS_POR_FACCION) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Deck limit reached for faction " + req.getFaccion());
         }
@@ -60,7 +65,7 @@ public class MazoService {
     }
 
     public List<MazoDTO> getMazos(UUID jugadorId) {
-        return mazoRepo.findByJugadorId(jugadorId).stream()
+        return mazoRepo.findByJugadorIdAndDeletedAtIsNull(jugadorId).stream()
                 .map(MazoDTO::from)
                 .toList();
     }
@@ -109,7 +114,7 @@ public class MazoService {
                     "Deck needs at least " + MIN_UNIDADES_PARA_ACTIVAR + " unit cards to be activated (has " + totalUnidades + ")");
         }
 
-        mazoRepo.findByJugadorIdAndEstadoAndFaccion(jugadorId, EstadoMazo.ACTIVO, mazo.getFaccion())
+        mazoRepo.findByJugadorIdAndEstadoAndFaccionAndDeletedAtIsNull(jugadorId, EstadoMazo.ACTIVO, mazo.getFaccion())
                 .ifPresent(active -> {
                     active.setEstado(EstadoMazo.INACTIVO);
                     mazoRepo.save(active);
@@ -122,7 +127,16 @@ public class MazoService {
     @Transactional
     public void deleteMazo(UUID jugadorId, Long mazoId) {
         Mazo mazo = findOwnedMazo(jugadorId, mazoId);
-        mazoRepo.delete(mazo);
+        // Un mazo usado en alguna partida no se puede borrar (FK de gw_partida): se archiva (DT-16)
+        if (partidaRepo.existsByMazoJugadorUnoIdOrMazoJugadorDosId(mazoId, mazoId)) {
+            mazo.setDeletedAt(LocalDateTime.now());
+            mazo.setEstado(EstadoMazo.INACTIVO);
+            mazoRepo.save(mazo);
+            log.info("[M-{}] Mazo archivado (usado en partidas) por {}", mazoId, jugadorId);
+        } else {
+            mazoRepo.delete(mazo);
+            log.info("[M-{}] Mazo borrado por {}", mazoId, jugadorId);
+        }
     }
 
     // --- private helpers ---
@@ -130,7 +144,7 @@ public class MazoService {
     private Mazo findOwnedMazo(UUID jugadorId, Long mazoId) {
         Mazo mazo = mazoRepo.findById(mazoId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Deck not found"));
-        if (!mazo.getJugadorId().equals(jugadorId)) {
+        if (!mazo.getJugadorId().equals(jugadorId) || mazo.isArchivado()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Deck not found");
         }
         return mazo;

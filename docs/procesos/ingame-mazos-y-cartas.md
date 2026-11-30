@@ -82,7 +82,7 @@ erDiagram
 *Qué responde:* dónde vive cada dato y qué referencias impiden borrar. Lo que el diagrama muestra y el texto no tanto:
 
 - **El mazo no referencia a la colección.** `gw_mazo_carta` apunta al catálogo, no a `gw_carta_jugador`. La relación "esta carta del mazo es mía" solo se comprueba al guardar el mazo (§5.2) y no se vuelve a revisar.
-- **`gw_partida` tiene FK a `gw_mazo` sin `ON DELETE`** (`seed-data.sql`). Un mazo que se usó en alguna partida no se puede borrar nunca (§7, E9).
+- **`gw_partida` tiene FK a `gw_mazo` sin `ON DELETE`** (`seed-data.sql`). Por eso un mazo que se usó en alguna partida no se borra: se archiva con `deleted_at` (CB-4, DT-16).
 - **`solicitud-service` guarda los ids de mazo como `Long` sin FK**, porque vive en otro servicio. Borrar o desactivar un mazo no avisa a las solicitudes pendientes.
 
 Restricciones únicas: `(jugador_id, carta_catalogo_id)` en `gw_carta_jugador` y `(mazo_id, carta_catalogo_id)` en `gw_mazo_carta`.
@@ -157,7 +157,7 @@ stateDiagram-v2
 | CB-1 | Un mazo inexistente y uno que es de otro jugador responden igual (404), para no revelar mazos ajenos. | 404 |
 | CB-2 | `GET /mazos` devuelve todos los mazos del jugador, de todas las facciones, con `totalUnidades` calculado. | — |
 | CB-3 | Se puede borrar un mazo activo. | — |
-| CB-4 | Un mazo usado en **cualquier** partida (aunque esté `TERMINADA`) no se puede borrar: la FK de `gw_partida` lo impide y el handler responde un 409 genérico ("Data integrity violation"). | 409 |
+| CB-4 | Un mazo usado en alguna partida (aunque esté `TERMINADA`) no se borra físicamente: se **archiva** (`deletedAt`, `INACTIVO`). Desde ese momento es invisible para la API (404) y no cuenta para el límite por facción. Si nunca se usó, se borra. En ambos casos 204. (Hasta el 2026-11-30 respondía 409 "Data integrity violation", DT-16.) | — |
 
 ---
 
@@ -258,7 +258,7 @@ sequenceDiagram
 | E6 | Activar con menos de 22 unidades (AC-1). | 422 | Sí | Cliente | El mensaje dice cuántas tiene. |
 | E7 | Mazo inexistente o de otro jugador (CB-1). | 404 | No | Cliente | — |
 | E8 | `cartaCatalogoId: null` en una entrada, o `cardIds: null` en el desbloqueo. | 400 o 500 | Sí | Cliente | *No verificado en ejecución:* depende de cómo Spring traduzca el `IllegalArgumentException` de `findAllById`. |
-| E9 | Borrar un mazo que se usó en alguna partida (CB-4). | 409 "Data integrity violation" | No | Cliente / Desarrollo | No hay forma desde la API. El mensaje no explica la causa. |
+| E9 | ~~Borrar un mazo que se usó en alguna partida → 409.~~ Desde el 2026-11-30 se archiva y responde 204 (DT-16). | — | — | — | — |
 | E10 | Aceptar un desafío cuyo mazo se desactivó, editó o borró después de crearlo (§6.3). | 422 / 404 | No | Jugador A | A debe reactivar el mazo o crear un desafío nuevo; B puede rechazar el actual. |
 
 ---
@@ -329,7 +329,7 @@ Consultas útiles para soporte:
 |---|---|---|---|---|
 | R1 | **La cantidad de copias en el mazo no se valida** contra la colección ni contra `maxCopias`, y se aceptan valores 0 o negativos. Un jugador con 1 copia de Geralt puede llevar 10. Y con el catálogo actual es justamente lo que permite activar mazos (§8.1). | **Alto** — integridad del juego. Arreglarlo sin tocar el catálogo bloquea todas las partidas. | `MazoService.validateCartas()` | Decidir primero entre ampliar el catálogo, bajar `MIN_UNIDADES_PARA_ACTIVAR` o ambas cosas; después validar `1 ≤ cantidad ≤ min(copias poseídas, maxCopias)`. [DT-14](../deuda-tecnica.md#dt-14) |
 | R2 | ~~**Editar el líder de un mazo cambia el líder de la partida en curso.**~~ **Resuelto 2026-11-30:** la partida copia el líder al crearse. `PartidaService` lee `mazo.getLider()` en cada resolución de ronda y al armar el DTO. Un jugador puede, por ejemplo, usar un líder pasivo y después cambiarlo por otro con un efecto más útil. | **Alto** — trampa posible en partidas en curso. | `PartidaService.getLiderHabilidadSafe()`, `MazoService.updateMazo()` | Copiar el líder a `Partida` al crearla, o bloquear la edición de mazos con una partida activa. [DT-15](../deuda-tecnica.md#dt-15) |
-| R3 | Un mazo usado en una partida no se puede borrar nunca, y el error es un 409 genérico. Como cuenta para el límite de 3 por facción, un jugador con 3 mazos jugados en una facción ya no puede crear otro ahí. | Medio | FK de `gw_partida`, `GlobalExceptionHandler` | Borrado lógico (`deleted_at`) o "archivar". Como mínimo, comprobar antes de borrar y devolver un mensaje claro. [DT-16](../deuda-tecnica.md#dt-16) |
+| R3 | ~~Un mazo usado en una partida no se podía borrar y seguía contando para el límite.~~ **Resuelto 2026-11-30:** se archiva ([DT-16](../deuda-tecnica.md#dt-16)). | — | — | — |
 | R4 | El desbloqueo es gratuito y sin límite: el concepto de colección no restringe nada en la práctica. | Medio (bajo mientras sea un entorno de pruebas) | `CartaJugadorController` | Mover el desbloqueo a un proceso del servidor (recompensa por partida, mazo inicial al registrarse) y quitar o proteger el endpoint. [DT-17](../deuda-tecnica.md#dt-17) |
 | R5 | Editar un mazo `ACTIVO` no revalida las 22 unidades: un mazo puede quedar activo con 5 cartas y usarse en una partida. | Medio | `updateMazo()` (MZ-11) | Revalidar al editar un mazo activo, o desactivarlo si deja de cumplir. Incluido en [DT-14](../deuda-tecnica.md#dt-14). |
 | R6 | Las solicitudes pendientes no se enteran de cambios en el mazo (§6.3, E10). | Bajo | Sin FK entre servicios | Aceptable si el mensaje de error es claro; alternativa: revalidar al listar solicitudes recibidas. |

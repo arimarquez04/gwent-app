@@ -9,13 +9,15 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * Todas las consultas por jugador excluyen los mazos archivados (deletedAt != null, DT-16).
+ * findById no los filtra: quien lo use debe comprobar {@link Mazo#isArchivado()}.
+ */
 public interface MazoRepository extends JpaRepository<Mazo, Long> {
 
-    List<Mazo> findByJugadorId(UUID jugadorId);
+    List<Mazo> findByJugadorIdAndDeletedAtIsNull(UUID jugadorId);
 
-    List<Mazo> findByJugadorIdAndFaccion(UUID jugadorId, Faccion faccion);
+    long countByJugadorIdAndFaccionAndDeletedAtIsNull(UUID jugadorId, Faccion faccion);
 
-    long countByJugadorIdAndFaccion(UUID jugadorId, Faccion faccion);
-
-    Optional<Mazo> findByJugadorIdAndEstadoAndFaccion(UUID jugadorId, EstadoMazo estado, Faccion faccion);
+    Optional<Mazo> findByJugadorIdAndEstadoAndFaccionAndDeletedAtIsNull(UUID jugadorId, EstadoMazo estado, Faccion faccion);
 }
