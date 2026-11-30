@@ -50,9 +50,15 @@ function Stop-WithError([string]$message) {
     exit 1
 }
 
-<# Fecha del archivo más nuevo del código del servicio (src y pom.xml): si es posterior al jar, hay que recompilar. #>
+<#
+  Fecha del archivo más nuevo del que depende el jar del servicio: su código (src y pom.xml) y los jars de
+  gwent-commons instalados en Maven local (un "mvn install" de commons también obliga a recompilar).
+  Si es posterior al jar, hay que recompilar.
+#>
 function Get-SourceTimestamp([string]$folder) {
-    $files = @(Get-Item (Join-Path $folder 'pom.xml')) + @(Get-ChildItem (Join-Path $folder 'src') -Recurse -File)
+    $commons = Join-Path $env:USERPROFILE '.m2\repository\com\arimar\gwent'
+    $files = @(Get-Item (Join-Path $folder 'pom.xml')) + @(Get-ChildItem (Join-Path $folder 'src') -Recurse -File) +
+        @(Get-ChildItem $commons -Recurse -Filter '*.jar' -ErrorAction SilentlyContinue)
     return ($files | Measure-Object -Property LastWriteTime -Maximum).Maximum
 }
 
