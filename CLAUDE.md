@@ -30,6 +30,10 @@ mvn spring-boot:run
 
 Services must be started independently; there is no root aggregator POM.
 
+**Everything at once (Windows):** `scripts\start.ps1` starts MySQL80, builds the services whose code changed, runs the six jars from `%LOCALAPPDATA%\GwentMS` (logs in `...\GwentMS\logs`) and starts Vite; `scripts\stop.ps1` closes only what start.ps1 opened. `start.ps1 -ReiniciarBase` drops the `gwent` database and reloads `seed-data.sql` (asks for confirmation). `scripts\create-shortcuts.ps1` creates the desktop shortcuts.
+
+**Frontend** (`frontend/`, React + Vite + TypeScript): `npm install`, then `npm run dev` (port 5173, proxies `/api` to the BFF on 8080) or `npm run build`. It only talks to the BFF; TS mirrors of the BFF DTOs live in `frontend/src/api/types.ts` — update them when a BFF DTO changes. See `frontend/README.md`.
+
 ## Architecture
 
 Spring Boot 3.x microservices (Java 21) with a BFF pattern. All public traffic enters through `bff-service` on port 8080. Internal services communicate over plain HTTP REST using Spring's `RestClient`.
@@ -125,10 +129,11 @@ Exception handlers location:
 ## Known Issues / Gotchas
 
 - `ranking-service` reads the `gw_jugador` table directly (read-only `@Immutable` entity) instead of calling `jugador-service`. Schema changes to `gw_jugador` can break it (DT-01).
-- `ingame-service` game matches (partidas): `UNIDAD` and `CLIMA` cards are playable, plus `ESPECIAL` cards with `DECOY`, `CLIMA_LIMPIO`, `SCORCH`, `MARDROEME` or `CUERNO_DEL_COMANDANTE`. Card abilities and leader abilities are implemented (see `AbilityRules.md`). Exception: "Toque de Axii" (`ESPECIAL`, `ESCUDO_IMPENETRABLE`) has no implementation and is rejected with 422 (see DT-04 in `docs/deuda-tecnica.md`).
+- `ingame-service` game matches (partidas): `UNIDAD` and `CLIMA` cards are playable, plus `ESPECIAL` cards with `DECOY`, `CLIMA_LIMPIO`, `SCORCH`, `MARDROEME` or `CUERNO_DEL_COMANDANTE`. Card abilities and leader abilities are implemented (see `AbilityRules.md`). `ESCUDO_IMPENETRABLE` has no implementation and is rejected with 422; the current catalog has no card with it (DT-04 in `docs/deuda-tecnica.md`).
 - Matches are created only through `solicitud-service` when a challenge is accepted (the BFF no longer exposes `POST /api/v1/partidas`). The player who accepts becomes J1. `CreatePartidaRequest` in `ingame-service` still takes both players' deck IDs in the body (DT-03).
 
-- Deck rules: card copies in a deck are validated against the player's collection, and the minimum number of unit cards is `gwent.mazos.min-unidades` in `ingame-service/application.yml` (currently **10**; the design value is 22, but the current catalog cannot reach 22 in any faction — raise it when the catalog grows, DT-14).
+- Card catalog: `ingame-service/src/main/resources/seed-data.sql` holds the project's own catalog (original names; 73 cards + 18 leaders). `LIDER_PICK_FOG/RAIN/FROST` find weather cards **by name** ('Niebla espesa', 'Lluvia acida', 'Tormenta de escarcha'); don't rename them without changing `LiderService`. The seed drops and recreates every table.
+- Deck rules: card copies in a deck are validated against the player's collection, and the minimum number of unit cards is `gwent.mazos.min-unidades` in `ingame-service/application.yml` (currently **22**, the design value; every faction reaches 23-24 units without neutrals, DT-14).
 
 ## OpenAPI / Swagger
 

@@ -1,0 +1,152 @@
+﻿# Valores y funciones comunes de start.ps1 y stop.ps1.
+# Se cargan con:  . (Join-Path $PSScriptRoot 'common.ps1')
+
+$RepoRoot = Split-Path -Parent $PSScriptRoot
+
+$AppUrl = 'http://localhost:5173'
+$MySqlService = 'MySQL80'
+# Las mismas credenciales que spring.datasource en el application.yml de cada servicio.
+$DbUser = 'root'
+$DbPassword = 'admin'
+
+# Servicios en el orden en que se compilan y se muestran. Jar = nombre con el que se copia a $RunDir.
+$Services = @(
+    @{ Name = 'auth-service';      Folder = 'auth-service';      Port = 8085; Jar = 'gwent-auth.jar' },
+    @{ Name = 'jugador-service';   Folder = 'jugador-service';   Port = 8082; Jar = 'gwent-jugador.jar' },
+    @{ Name = 'ingame-service';    Folder = 'ingame-service';    Port = 8083; Jar = 'gwent-ingame.jar' },
+    @{ Name = 'ranking-service';   Folder = 'ranking-service';   Port = 8084; Jar = 'gwent-ranking.jar' },
+    @{ Name = 'solicitud-service'; Folder = 'solicitud-service'; Port = 8086; Jar = 'gwent-solicitud.jar' },
+    @{ Name = 'bff-service';       Folder = 'bff-service';       Port = 8080; Jar = 'gwent-bff.jar' }
+)
+
+# Copia de los jars que se ejecutan (así compilar de nuevo no choca con los que están corriendo), logs y registro de
+# los procesos que levantó start.ps1, para que stop.ps1 cierre solo esos.
+$RunDir = Join-Path $env:LOCALAPPDATA 'GwentMS'
+$LogDir = Join-Path $RunDir 'logs'
+$RunStateFile = Join-Path $RunDir 'running.json'
+
+function Initialize-AppFolders {
+    New-Item -ItemType Directory -Force -Path $RunDir, $LogDir | Out-Null
+}
+
+function Test-Url([string]$url) {
+    try {
+        Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 3 | Out-Null
+        return $true
+    } catch {
+        return $false
+    }
+}
+
+<# $true si algo acepta conexiones en ese puerto local (Spring Boot abre el puerto al terminar de arrancar). #>
+function Test-Port([int]$port) {
+    $client = New-Object System.Net.Sockets.TcpClient
+    try {
+        $wait = $client.BeginConnect('127.0.0.1', $port, $null, $null)
+        return $wait.AsyncWaitHandle.WaitOne(500) -and $client.Connected
+    } catch {
+        return $false
+    } finally {
+        $client.Close()
+    }
+}
+
+<#
+  Corre un programa externo (mvn, npm, mysql...) en una carpeta y devuelve su salida como texto; el código de salida
+  queda en $LASTEXITCODE. En PowerShell 5.1, con ErrorActionPreference = 'Stop', cualquier línea que el programa
+  escriba en su salida de errores (aunque sea un aviso) cortaría el script: se relaja solo durante la llamada.
+#>
+function Invoke-Native([string]$folder, [scriptblock]$command) {
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    Push-Location $folder
+    try {
+        return (& $command 2>&1 | ForEach-Object { "$_" }) -join [Environment]::NewLine
+    } finally {
+        Pop-Location
+        $ErrorActionPreference = $previous
+    }
+}
+
+<# Si el servicio de MySQL está detenido, lo inicia (pide permiso de administrador). Devuelve $true si quedó corriendo. #>
+function Start-MySqlIfNeeded {
+    $service = Get-Service -Name $MySqlService -ErrorAction SilentlyContinue
+    if (-not $service) {
+        return $false
+    }
+    if ($service.Status -ne 'Running') {
+        Write-Host '  MySQL está detenido: iniciándolo (Windows va a pedir permiso de administrador)...'
+        try {
+            Start-Process -FilePath 'powershell.exe' -Verb RunAs -Wait -WindowStyle Hidden `
+                -ArgumentList '-NoProfile', '-Command', "Start-Service $MySqlService"
+        } catch {
+            return $false
+        }
+        $service.Refresh()
+    }
+    return $service.Status -eq 'Running'
+}
+
+<# Carpeta de mysql.exe: la del PATH o la instalación estándar de MySQL Server 8.x. $null si no está. #>
+function Get-MySqlExe {
+    $inPath = Get-Command 'mysql.exe' -ErrorAction SilentlyContinue
+    if ($inPath) {
+        return $inPath.Source
+    }
+    $installed = Get-ChildItem 'C:\Program Files\MySQL' -Directory -Filter 'MySQL Server 8*' -ErrorAction SilentlyContinue |
+        Sort-Object Name -Descending | Select-Object -First 1
+    if ($installed -and (Test-Path (Join-Path $installed.FullName 'bin\mysql.exe'))) {
+        return Join-Path $installed.FullName 'bin\mysql.exe'
+    }
+    return $null
+}
+
+<#
+  Archivo temporal con el usuario y la clave de MySQL, para pasarlo con --defaults-extra-file: así la clave no queda
+  en la línea de comandos. Hay que borrarlo al terminar (Remove-Item en un finally).
+#>
+function New-MySqlCredentialsFile {
+    $file = Join-Path $env:TEMP "gwent-mysql-$([guid]::NewGuid().ToString('N')).cnf"
+    $content = "[client]`r`nuser=$DbUser`r`npassword=`"$DbPassword`"`r`nhost=localhost`r`ndefault-character-set=utf8mb4`r`n"
+    [System.IO.File]::WriteAllText($file, $content, (New-Object System.Text.UTF8Encoding $false))
+    return $file
+}
+
+<# Ejecuta SQL (texto o archivo) con mysql.exe. Devuelve la salida; el código de salida queda en $LASTEXITCODE. #>
+function Invoke-MySql([string]$mysql, [string]$sql, [string]$sqlFile) {
+    $credentials = New-MySqlCredentialsFile
+    try {
+        if ($sqlFile) {
+            # "source" lee el archivo desde mysql (sin pasar por la consola, que en PowerShell 5.1 rompe los acentos).
+            $sql = "source $($sqlFile -replace '\\', '/')"
+        }
+        return Invoke-Native $env:TEMP { & $mysql "--defaults-extra-file=$credentials" '--batch' '--skip-column-names' '-e' $sql }
+    } finally {
+        Remove-Item $credentials -ErrorAction SilentlyContinue
+    }
+}
+
+function Read-RunState {
+    $state = @{}
+    if (Test-Path $RunStateFile) {
+        $saved = Get-Content $RunStateFile -Raw | ConvertFrom-Json
+        foreach ($property in $saved.PSObject.Properties) { $state[$property.Name] = $property.Value }
+    }
+    return $state
+}
+
+function Write-RunState([hashtable]$state) {
+    $state | ConvertTo-Json | Set-Content -Path $RunStateFile -Encoding UTF8
+}
+
+<# El proceso con ese id, solo si su línea de comando contiene el texto esperado (nunca se cierra otro programa). #>
+function Get-OwnProcess($processId, [string]$expected) {
+    if (-not $processId) {
+        return $null
+    }
+    $process = Get-CimInstance Win32_Process -Filter "ProcessId=$processId" -ErrorAction SilentlyContinue
+    if ($process -and $process.CommandLine -like "*$expected*") {
+        return $process
+    }
+    return $null
+}
