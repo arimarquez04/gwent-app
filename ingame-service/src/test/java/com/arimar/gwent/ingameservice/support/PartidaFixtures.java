@@ -120,6 +120,8 @@ public final class PartidaFixtures {
         p.setJugadorDosId(J2);
         p.setMazoJugadorUno(mazoJ1);
         p.setMazoJugadorDos(mazoJ2);
+        p.setLiderJugadorUno(mazoJ1.getLider());   // como createPartida: el líder se copia al crear (DT-15)
+        p.setLiderJugadorDos(mazoJ2.getLider());
         p.setEstado(EstadoPartida.EN_CURSO);
         p.setRondaActual(1);
         p.setVidasJugadorUno(2);

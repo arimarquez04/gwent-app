@@ -28,7 +28,7 @@ Este archivo centraliza toda la deuda técnica y las limitaciones conocidas del 
 | [DT-12](#dt-12) | Sin abandono, rendición ni timeout de partida | Media | `ingame-service` | `ingame-ciclo-partida` |
 | [DT-13](#dt-13) | `match-result` y creación de partida aceptan cualquier JWT de jugador | **Alta** (según exposición de red) | `jugador-service`, `ingame-service` | `ingame-ciclo-partida` |
 | [DT-14](#dt-14) | Copias por carta en el mazo sin validar; el catálogo no alcanza para 22 unidades | **Alta** | `ingame-service` | `ingame-mazos-y-cartas` |
-| [DT-15](#dt-15) | Editar el líder de un mazo cambia el líder de la partida en curso | **Alta** | `ingame-service` | `ingame-mazos-y-cartas` |
+| [DT-15](#dt-15) | ~~Editar el líder de un mazo cambia el líder de la partida en curso~~ (resuelto) | Alta | `ingame-service` | `ingame-mazos-y-cartas` |
 | [DT-16](#dt-16) | Un mazo usado en una partida no se puede borrar (409 genérico) | Media | `ingame-service` | `ingame-mazos-y-cartas` |
 | [DT-17](#dt-17) | Desbloqueo de cartas gratuito y autoservicio | Media | `ingame-service`, `bff-service` | `ingame-mazos-y-cartas` |
 | [DT-18](#dt-18) | ~~`match-result` exitoso (204) se trata como error: WARN falso en cada partida~~ (resuelto) | Media | `ingame-service`, `gwent-commons` | `plan-tests-partidas` |
@@ -215,7 +215,17 @@ Este archivo centraliza toda la deuda técnica y las limitaciones conocidas del 
 - **Descripción:** `Partida` guarda una referencia al `Mazo`, no una copia del líder. `PartidaService` lee `mazo.getLider()` en cada resolución de ronda, al usar el líder y al armar el DTO. `updateMazo()` no comprueba si el mazo está en una partida activa, así que un jugador puede cambiar de líder en plena partida (incluso después de haber usado el anterior).
 - **Fuente:** `PartidaService.getLiderHabilidadSafe()`, `MazoService.updateMazo()`.
 - **Corrección sugerida:** Copiar el líder (o su habilidad) a `Partida` al crearla, o rechazar con 409 la edición de un mazo que está en una partida no terminada.
-- **Estado:** Detectado por lectura de código, no reproducido.
+- **Estado:** **Resuelto (2026-11-30).** `Partida` guarda `liderJugadorUno` / `liderJugadorDos` (columnas `lider_jugador_uno_id` / `lider_jugador_dos_id`, FK a `gw_carta_catalogo`), copiados del mazo en `createPartida`. `PartidaService` y `LiderService` leen el líder solo con `partida.liderDe(jugadorId)`. Sin vuelta atrás al mazo: si el líder copiado es `null`, el jugador juega sin líder aunque después le agregue uno al mazo. Regresión: PS-X01, PS-X02, PS-X03, PS-C20, LS-03.
+- **Al desplegar:** `ddl-auto: update` crea las columnas vacías. Las partidas no terminadas en ese momento quedarían sin líder; para conservarlos, ejecutar una vez:
+  ```sql
+  UPDATE gw_partida p
+    JOIN gw_mazo m1 ON m1.id = p.mazo_jugador_uno_id
+    JOIN gw_mazo m2 ON m2.id = p.mazo_jugador_dos_id
+     SET p.lider_jugador_uno_id = m1.lider_id,
+         p.lider_jugador_dos_id = m2.lider_id
+   WHERE p.estado <> 'TERMINADA';
+  ```
+  (Las terminadas no lo necesitan: el líder solo se usa en partidas en curso. Su DTO mostrará `lider = null`.)
 
 ---
 

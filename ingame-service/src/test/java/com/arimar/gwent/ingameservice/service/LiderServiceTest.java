@@ -105,6 +105,15 @@ class LiderServiceTest {
         }
 
         @Test
+        @DisplayName("LS-03 usa el líder copiado a la partida aunque el mazo cambie después (DT-15)")
+        void usaElLiderCopiado() {
+            Partida p = partidaCon(LIDER_REVEAL_HAND);
+            p.getMazoJugadorUno().setLider(null);
+
+            assertThat(service.getLiderHabilidad(p, J1)).isEqualTo(LIDER_REVEAL_HAND);
+        }
+
+        @Test
         @DisplayName("LS-02 cuando actúa J2 se usa el líder del mazo de J2")
         void usaElLiderDeJ2() {
             Partida p = partidaCon(LIDER_CLEAR_WEATHER, LIDER_REVEAL_HAND);

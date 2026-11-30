@@ -145,6 +145,8 @@ CREATE TABLE gw_partida (
     jugador_dos_id           VARCHAR(36)  NOT NULL,
     mazo_jugador_uno_id      BIGINT       NOT NULL,
     mazo_jugador_dos_id      BIGINT       NOT NULL,
+    lider_jugador_uno_id     BIGINT       NULL,
+    lider_jugador_dos_id     BIGINT       NULL,
     estado                   VARCHAR(15)  NOT NULL,
     ronda_actual             INT          NOT NULL,
     turno_jugador_id         VARCHAR(36)  NULL,
@@ -166,7 +168,11 @@ CREATE TABLE gw_partida (
     CONSTRAINT fk_partida_mazo_uno
         FOREIGN KEY (mazo_jugador_uno_id) REFERENCES gw_mazo (id),
     CONSTRAINT fk_partida_mazo_dos
-        FOREIGN KEY (mazo_jugador_dos_id) REFERENCES gw_mazo (id)
+        FOREIGN KEY (mazo_jugador_dos_id) REFERENCES gw_mazo (id),
+    CONSTRAINT fk_partida_lider_uno
+        FOREIGN KEY (lider_jugador_uno_id) REFERENCES gw_carta_catalogo (id),
+    CONSTRAINT fk_partida_lider_dos
+        FOREIGN KEY (lider_jugador_dos_id) REFERENCES gw_carta_catalogo (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE gw_carta_partida (

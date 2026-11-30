@@ -32,6 +32,18 @@ public class Partida {
     @JoinColumn(name = "mazo_jugador_dos_id", nullable = false)
     private Mazo mazoJugadorDos;
 
+    /**
+     * Líderes copiados del mazo al crear la partida (null = el mazo no tenía líder).
+     * La partida nunca vuelve a leer el líder del mazo: si el jugador lo edita, la partida en curso no cambia (DT-15).
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "lider_jugador_uno_id")
+    private CartaCatalogo liderJugadorUno;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "lider_jugador_dos_id")
+    private CartaCatalogo liderJugadorDos;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 15)
     private EstadoPartida estado;
@@ -88,6 +100,11 @@ public class Partida {
     private LocalDateTime createdAt;
 
     private LocalDateTime finishedAt;
+
+    /** Líder con el que juega este participante en esta partida, o null si no tiene. */
+    public CartaCatalogo liderDe(UUID jugadorId) {
+        return jugadorId.equals(jugadorUnoId) ? liderJugadorUno : liderJugadorDos;
+    }
 
     @PrePersist
     void onCreate() {

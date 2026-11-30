@@ -79,6 +79,9 @@ public class PartidaService {
         partida.setJugadorDosId(req.getOponenteId());
         partida.setMazoJugadorUno(mazoUno);
         partida.setMazoJugadorDos(mazoDos);
+        // Se copia el líder: editar el mazo después no cambia la partida (DT-15)
+        partida.setLiderJugadorUno(mazoUno.getLider());
+        partida.setLiderJugadorDos(mazoDos.getLider());
         partida.setEstado(EstadoPartida.MULLIGAN);
         partida.setRondaActual(0);
         partida.setVidasJugadorUno(VIDAS_INICIALES);
@@ -90,8 +93,8 @@ public class PartidaService {
                 partida.getId(), jugadorId, req.getMazoId(), req.getOponenteId(), req.getMazoOponenteId());
 
         // LIDER_CANCEL_LEADER (Emhyr: El Blanco Llama) auto-activates at game creation
-        HabilidadCarta liderJ1 = getLiderHabilidadSafe(mazoUno);
-        HabilidadCarta liderJ2 = getLiderHabilidadSafe(mazoDos);
+        HabilidadCarta liderJ1 = getLiderHabilidadSafe(partida, jugadorId);
+        HabilidadCarta liderJ2 = getLiderHabilidadSafe(partida, req.getOponenteId());
         if (liderJ1 == HabilidadCarta.LIDER_CANCEL_LEADER || liderJ2 == HabilidadCarta.LIDER_CANCEL_LEADER) {
             partida.setLiderUsadoJugadorUno(true);
             partida.setLiderUsadoJugadorDos(true);
@@ -166,13 +169,13 @@ public class PartidaService {
             log.info("[P-{}] Mulligan completado → EN_CURSO, ronda 1", partida.getId());
 
             // LIDER_DRAW_EXTRA (Francesca: Flor del Valle) auto-activates when match starts
-            if (getLiderHabilidadSafe(partida.getMazoJugadorUno()) == HabilidadCarta.LIDER_DRAW_EXTRA
+            if (getLiderHabilidadSafe(partida, partida.getJugadorUnoId()) == HabilidadCarta.LIDER_DRAW_EXTRA
                     && !partida.isLiderUsadoJugadorUno()) {
                 habilidadService.robarCartas(partida, partida.getJugadorUnoId(), 1);
                 partida.setLiderUsadoJugadorUno(true);
                 log.info("[P-{}] LIDER_DRAW_EXTRA: J1 roba 1 carta extra", partida.getId());
             }
-            if (getLiderHabilidadSafe(partida.getMazoJugadorDos()) == HabilidadCarta.LIDER_DRAW_EXTRA
+            if (getLiderHabilidadSafe(partida, partida.getJugadorDosId()) == HabilidadCarta.LIDER_DRAW_EXTRA
                     && !partida.isLiderUsadoJugadorDos()) {
                 habilidadService.robarCartas(partida, partida.getJugadorDosId(), 1);
                 partida.setLiderUsadoJugadorDos(true);
@@ -384,9 +387,9 @@ public class PartidaService {
 
         Set<FilaCarta> climaActivo = habilidadService.resolverClimaActivo(campoJ1, campoJ2);
 
-        HabilidadCarta liderHabJ1 = getLiderHabilidadSafe(partida.getMazoJugadorUno());
+        HabilidadCarta liderHabJ1 = getLiderHabilidadSafe(partida, partida.getJugadorUnoId());
         boolean liderUsadoJ1 = partida.isLiderUsadoJugadorUno();
-        HabilidadCarta liderHabJ2 = getLiderHabilidadSafe(partida.getMazoJugadorDos());
+        HabilidadCarta liderHabJ2 = getLiderHabilidadSafe(partida, partida.getJugadorDosId());
         boolean liderUsadoJ2 = partida.isLiderUsadoJugadorDos();
 
         boolean dobleEspias = (liderUsadoJ1 && liderHabJ1 == HabilidadCarta.LIDER_DOUBLE_SPIES)
@@ -510,8 +513,9 @@ public class PartidaService {
         }
     }
 
-    private HabilidadCarta getLiderHabilidadSafe(Mazo mazo) {
-        return (mazo.getLider() != null) ? mazo.getLider().getHabilidad() : HabilidadCarta.NINGUNA;
+    private HabilidadCarta getLiderHabilidadSafe(Partida partida, UUID jugadorId) {
+        CartaCatalogo lider = partida.liderDe(jugadorId);
+        return lider != null ? lider.getHabilidad() : HabilidadCarta.NINGUNA;
     }
 
     // ==================== VALIDATION HELPERS ====================
@@ -557,9 +561,9 @@ public class PartidaService {
                 .toList();
 
         // Leader context
-        HabilidadCarta miLiderHab     = getLiderHabilidadSafe(viewerEsJ1 ? partida.getMazoJugadorUno() : partida.getMazoJugadorDos());
+        HabilidadCarta miLiderHab     = getLiderHabilidadSafe(partida, myId);
         boolean        miLiderUsado   = viewerEsJ1 ? partida.isLiderUsadoJugadorUno() : partida.isLiderUsadoJugadorDos();
-        HabilidadCarta opLiderHab     = getLiderHabilidadSafe(viewerEsJ1 ? partida.getMazoJugadorDos() : partida.getMazoJugadorUno());
+        HabilidadCarta opLiderHab     = getLiderHabilidadSafe(partida, opId);
         boolean        opLiderUsado   = viewerEsJ1 ? partida.isLiderUsadoJugadorDos() : partida.isLiderUsadoJugadorUno();
 
         // Revealed cards (Emhyr Emperador): viewer's revealed cards are shown in oponente section
@@ -618,9 +622,8 @@ public class PartidaService {
         TableroDTO tablero = buildTableroDTO(campo, climaActivo, liderHab, liderUsado);
         int fuerzaTotal = tablero.getFuerzaCuerpoACuerpo() + tablero.getFuerzaDistancia() + tablero.getFuerzaAsedio();
 
-        Mazo mazoEntity = esJ1 ? partida.getMazoJugadorUno() : partida.getMazoJugadorDos();
-        CartaCatalogoDTO liderDTO = mazoEntity.getLider() != null
-                ? CartaCatalogoDTO.from(mazoEntity.getLider()) : null;
+        CartaCatalogo lider = partida.liderDe(jugadorId);
+        CartaCatalogoDTO liderDTO = lider != null ? CartaCatalogoDTO.from(lider) : null;
 
         return JugadorPartidaDTO.builder()
                 .jugadorId(jugadorId)

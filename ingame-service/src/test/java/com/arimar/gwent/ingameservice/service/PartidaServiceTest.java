@@ -373,6 +373,17 @@ class PartidaServiceTest {
         }
 
         @Test
+        @DisplayName("PS-C20 copia en la partida el líder de cada mazo")
+        void copiaLideres() {
+            Mazo m1 = mazoCompleto(J1, LIDER_DOUBLE_CAC);
+            Mazo m2 = mazoCompleto(J2, null);
+
+            service.createPartida(J1, request(m1, m2));
+
+            verify(partidaRepo).save(argThat(p -> p.getLiderJugadorUno() == m1.getLider() && p.getLiderJugadorDos() == null));
+        }
+
+        @Test
         @DisplayName("PS-C19 el DTO devuelto oculta la mano rival")
         void dtoDeCreacion() {
             PartidaDTO dto = service.createPartida(J1, request(mazoCompleto(J1, null), mazoCompleto(J2, null)));
@@ -1567,10 +1578,8 @@ class PartidaServiceTest {
 
     // ==================== DT-15 ====================
 
-    // El líder se lee de partida.getMazoJugadorX().getLider() en cada resolución. Si el jugador edita
-    // el mazo durante la partida, cambia el líder en juego. El esperado es que se use el líder original.
+    // Regresión DT-15: antes el líder se leía de partida.getMazoJugadorX().getLider() en cada resolución.
     @Test
-    @Tag("bug-conocido")
     @DisplayName("PS-X01 cambiar el líder del mazo en plena partida no afecta la resolución (DT-15)")
     void liderLeidoEnVivo() {
         Partida p = enJuego(LIDER_DOUBLE_CAC, null);
@@ -1581,5 +1590,28 @@ class PartidaServiceTest {
         resolverRonda(p);
 
         assertThat(ultimaRonda(p).getPuntajeJugadorUno()).isEqualTo(10);
+    }
+
+    @Test
+    @DisplayName("PS-X02 cambiar el líder del mazo en plena partida no cambia el líder que muestra el DTO")
+    void dtoMuestraElLiderOriginal() {
+        Partida p = enJuego(LIDER_DOUBLE_CAC, null);
+        CartaCatalogo original = p.getMazoJugadorUno().getLider();
+
+        p.getMazoJugadorUno().setLider(lider(Faccion.NILFGAARD, LIDER_CLEAR_WEATHER));
+
+        assertThat(service.getPartida(J1, p.getId()).getYo().getLider().getId()).isEqualTo(original.getId());
+    }
+
+    @Test
+    @DisplayName("PS-X03 agregar un líder al mazo de quien empezó sin líder no le da uno en la partida")
+    void sinLiderNoGanaUno() {
+        Partida p = enJuego(null, null);
+        relleno(p, J1);
+
+        p.getMazoJugadorUno().setLider(lider(Faccion.NILFGAARD, LIDER_DOUBLE_CAC));
+
+        assertThat(service.getPartida(J1, p.getId()).getYo().getLider()).isNull();
+        verifyNoInteractions(liderService);
     }
 }

@@ -6,7 +6,7 @@
 | **Fecha** | 2026-11-30 |
 | **Responsable** | Arielito |
 | **Audiencia** | Quien implemente los tests de `ingame-service` (y del tramo de partidas del BFF) |
-| **Estado** | **Implementado completo (2026-11-30).** `ingame-service`: **333 tests en verde** + 13 `bug-conocido`. `bff-service`: **22 tests en verde** + 1 `bug-conocido`. Los `bug-conocido` fallan a propósito: documentan bugs confirmados sin arreglar (§6). Arreglados durante la implementación y convertidos en regresión: MUSTER (DT-20), slot lateral (DT-21) y el 204 de match-result (DT-18). Pendiente opcional: §7 (`@DataJpaTest`). |
+| **Estado** | **Implementado completo (2026-11-30).** `ingame-service`: **338 tests en verde** + 12 `bug-conocido`. `bff-service`: **27 tests en verde** + 1 `bug-conocido`. Los `bug-conocido` fallan a propósito: documentan bugs confirmados sin arreglar (§6). Arreglados durante la implementación y convertidos en regresión: MUSTER (DT-20), slot lateral (DT-21), el 204 de match-result (DT-18) y el líder leído del mazo (DT-15). Pendiente opcional: §7 (`@DataJpaTest`). |
 
 ---
 
@@ -558,7 +558,7 @@ Servicios reales (`PartidaService`, `HabilidadService`, `LiderService`, máquina
 | PS-J17 ✔ **arreglado** | Cuerno y Mardroeme como slot lateral quedaban con `filaEnCampo = null` (sin efecto). Corregido usando la fila del request; regresión en PS-J17 a J17d. | DT-21 |
 | PS-D08 ✔ confirmado | Con `LIDER_DOUBLE_SPIES`, el tablero del DTO muestra menos fuerza que la resolución. | DT-19 |
 | PS-M16 ✔ confirmado | Mulligan con `cartaPartidaIds: null` → `NullPointerException`. | DT-19 |
-| PS-X01 ✔ confirmado | El líder se lee del mazo en vivo durante la partida. | DT-15 |
+| PS-X01 ✔ **arreglado** | El líder se leía del mazo en vivo durante la partida. Ahora se copia a la partida al crearla; regresión PS-X01 a X03, PS-C20, LS-03. | DT-15 |
 | HA-31 ✔ confirmado (nuevo) | Revivir un Berserker transformado no resetea `transformado`, contra lo que dice AbilityRules. | DT-19 |
 | HA-56, HA-57, HA-71 ✔ confirmados | Señuelo sobre clima o slot lateral; Scorch especial sin efecto queda en CAMPO. | DT-19 |
 | JC-04 ✔ **arreglado** | Un 204 de `match-result` se trataba como error (WARN falso en cada partida). Corregido en el cliente; regresión JC-04 y JC-05. | DT-18 |

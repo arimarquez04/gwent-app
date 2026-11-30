@@ -3,7 +3,7 @@ package com.arimar.gwent.ingameservice.service;
 import com.arimar.gwent.ingameservice.domain.enums.*;
 import com.arimar.gwent.ingameservice.dto.UsarLiderRequest;
 import com.arimar.gwent.ingameservice.entity.CartaPartida;
-import com.arimar.gwent.ingameservice.entity.Mazo;
+import com.arimar.gwent.ingameservice.entity.CartaCatalogo;
 import com.arimar.gwent.ingameservice.entity.Partida;
 import com.arimar.gwent.ingameservice.repository.CartaPartidaRepository;
 import lombok.RequiredArgsConstructor;
@@ -218,12 +218,12 @@ public class LiderService {
     // ==================== HELPERS ====================
 
     public HabilidadCarta getLiderHabilidad(Partida partida, UUID jugadorId) {
-        Mazo mazo = jugadorId.equals(partida.getJugadorUnoId())
-                ? partida.getMazoJugadorUno() : partida.getMazoJugadorDos();
-        if (mazo.getLider() == null)
+        // El líder copiado al crear la partida, no el del mazo actual (DT-15)
+        CartaCatalogo lider = partida.liderDe(jugadorId);
+        if (lider == null)
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
                     "Your deck has no leader assigned");
-        return mazo.getLider().getHabilidad();
+        return lider.getHabilidad();
     }
 
     private UUID getOponenteId(Partida partida, UUID jugadorId) {
