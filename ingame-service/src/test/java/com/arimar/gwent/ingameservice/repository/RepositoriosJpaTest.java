@@ -44,6 +44,7 @@ class RepositoriosJpaTest {
     @Autowired private TestEntityManager em;
     @Autowired private MazoRepository mazoRepo;
     @Autowired private PartidaRepository partidaRepo;
+    @Autowired private CartaJugadorRepository cartaJugadorRepo;
 
     private Mazo mazo(UUID jugador, Faccion faccion, EstadoMazo estado, boolean archivado) {
         Mazo m = new Mazo();
@@ -97,6 +98,28 @@ class RepositoriosJpaTest {
 
         assertThat(mazoRepo.findByJugadorIdAndEstadoAndFaccionAndDeletedAtIsNull(
                 J1, EstadoMazo.ACTIVO, Faccion.NILFGAARD)).isEmpty();
+    }
+
+    // ==================== CartaJugadorRepository (DT-17) ====================
+
+    @Test
+    @DisplayName("existsByJugadorId: false sin cartas, true con al menos una")
+    void jugadorConCartas() {
+        CartaCatalogo carta = new CartaCatalogo();
+        carta.setNombre("Mercenario");
+        carta.setFaccion(Faccion.NEUTRAL);
+        carta.setTipo(TipoCarta.UNIDAD);
+        carta.setHabilidad(HabilidadCarta.NINGUNA);
+        carta.setMaxCopias(1);
+        em.persist(carta);
+        com.arimar.gwent.ingameservice.entity.CartaJugador cj = new com.arimar.gwent.ingameservice.entity.CartaJugador();
+        cj.setJugadorId(J1);
+        cj.setCartaCatalogo(carta);
+        cj.setCantidad(1);
+        em.persist(cj);
+
+        assertThat(cartaJugadorRepo.existsByJugadorId(J1)).isTrue();
+        assertThat(cartaJugadorRepo.existsByJugadorId(J2)).isFalse();
     }
 
     // ==================== PartidaRepository ====================

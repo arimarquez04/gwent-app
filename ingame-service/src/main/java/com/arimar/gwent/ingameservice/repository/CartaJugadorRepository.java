@@ -8,5 +8,7 @@ import java.util.UUID;
 
 public interface CartaJugadorRepository extends JpaRepository<CartaJugador, Long> {
     List<CartaJugador> findByJugadorId(UUID jugadorId);
+
+    boolean existsByJugadorId(UUID jugadorId);
     List<CartaJugador> findByJugadorIdAndCartaCatalogoIdIn(UUID jugadorId, List<Long> cartaIds);
 }

@@ -32,7 +32,7 @@ class MazoServiceArchivadoTest {
     private final MazoRepository mazoRepo = mock(MazoRepository.class);
     private final PartidaRepository partidaRepo = mock(PartidaRepository.class);
     private final MazoService service = new MazoService(mazoRepo, mock(CartaCatalogoRepository.class),
-            mock(CartaJugadorRepository.class), partidaRepo);
+            mock(CartaJugadorRepository.class), partidaRepo, mock(CartaJugadorService.class));
 
     {
         when(mazoRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));

@@ -37,9 +37,11 @@ public class MazoService {
     private final CartaCatalogoRepository catalogoRepo;
     private final CartaJugadorRepository cartaJugadorRepo;
     private final PartidaRepository partidaRepo;
+    private final CartaJugadorService cartaJugadorService;
 
     @Transactional
     public MazoDTO createMazo(UUID jugadorId, CreateMazoRequest req) {
+        cartaJugadorService.asegurarColeccionInicial(jugadorId); // DT-17: antes de validar cartas desbloqueadas
         if (mazoRepo.countByJugadorIdAndFaccionAndDeletedAtIsNull(jugadorId, req.getFaccion()) >= MAX_MAZOS_POR_FACCION) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Deck limit reached for faction " + req.getFaccion());
@@ -76,6 +78,7 @@ public class MazoService {
 
     @Transactional
     public MazoDTO updateMazo(UUID jugadorId, Long mazoId, UpdateMazoRequest req) {
+        cartaJugadorService.asegurarColeccionInicial(jugadorId);
         Mazo mazo = findOwnedMazo(jugadorId, mazoId);
 
         if (req.getNombre() != null) {

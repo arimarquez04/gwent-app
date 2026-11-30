@@ -123,7 +123,8 @@ stateDiagram-v2
 | DC-3 | Cada llamada suma **como máximo una copia por carta**. Para llegar a 3 copias hay que llamar 3 veces. | — |
 | DC-4 | La respuesta trae **solo las cartas que cambiaron**, no la colección completa. Una carta ignorada por DC-2 no aparece. | — |
 | DC-5 | Se pueden desbloquear cartas de cualquier tipo, incluidos líderes, y de cualquier facción. | — |
-| DC-6 | **No hay costo, recompensa ni límite**: cualquier jugador autenticado desbloquea cualquier carta cuando quiere (ver R4). | — |
+| DC-6 | **No hay costo, recompensa ni límite**: cualquier jugador autenticado desbloquea cualquier carta cuando quiere (ver R4). Se mantiene así por decisión (DT-17). | — |
+| DC-8 | **Colección inicial** (DT-17): si el jugador no tiene ninguna carta, antes de consultar su colección, desbloquear, crear o editar un mazo recibe todas las neutrales no líder (con `maxCopias`) y un líder por facción (el de id más bajo). Con `seed-data.sql`: 14 cartas. | — |
 | DC-7 | Un id repetido en `cardIds` hace fallar toda la llamada con 404: `findAllById` devuelve cartas distintas y el conteo no coincide con la lista. *Comportamiento esperado de Spring Data; no verificado en ejecución.* | 404 |
 
 ### 5.2 Crear y editar un mazo
@@ -342,4 +343,4 @@ Consultas útiles para soporte:
 
 **Pendientes:**
 - No hay tests de mazos ni de desbloqueo.
-- Definir cómo obtiene cartas un jugador nuevo (mazo inicial, recompensas). Hoy depende de que el cliente llame al endpoint de desbloqueo.
+- ~~Definir cómo obtiene cartas un jugador nuevo.~~ Resuelto con la colección inicial (DC-8). Las recompensas por partida quedan sin definir.

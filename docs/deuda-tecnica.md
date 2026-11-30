@@ -30,7 +30,7 @@ Este archivo centraliza toda la deuda técnica y las limitaciones conocidas del 
 | [DT-14](#dt-14) | Copias por carta en el mazo sin validar; el catálogo no alcanza para 22 unidades | **Alta** | `ingame-service` | `ingame-mazos-y-cartas` |
 | [DT-15](#dt-15) | ~~Editar el líder de un mazo cambia el líder de la partida en curso~~ (resuelto) | Alta | `ingame-service` | `ingame-mazos-y-cartas` |
 | [DT-16](#dt-16) | ~~Un mazo usado en una partida no se puede borrar (409 genérico)~~ (resuelto) | Media | `ingame-service` | `ingame-mazos-y-cartas` |
-| [DT-17](#dt-17) | Desbloqueo de cartas gratuito y autoservicio | Media | `ingame-service`, `bff-service` | `ingame-mazos-y-cartas` |
+| [DT-17](#dt-17) | Desbloqueo de cartas gratuito y autoservicio (colección inicial resuelta; el endpoint libre se mantiene por decisión) | Media | `ingame-service`, `bff-service` | `ingame-mazos-y-cartas` |
 | [DT-18](#dt-18) | ~~`match-result` exitoso (204) se trata como error: WARN falso en cada partida~~ (resuelto) | Media | `ingame-service`, `gwent-commons` | `plan-tests-partidas` |
 | [DT-19](#dt-19) | ~~Bugs menores de habilidades confirmados por tests (Señuelo, Scorch, Médico, máquina de estados)~~ (resuelto) | Baja | `ingame-service` | `plan-tests-partidas` |
 | [DT-20](#dt-20) | ~~MUSTER con copias en el mazo falla con 500~~ (resuelto) | Alta | `ingame-service` | `plan-tests-partidas` |
@@ -249,7 +249,7 @@ Este archivo centraliza toda la deuda técnica y las limitaciones conocidas del 
 - **Descripción:** `POST /api/v1/players/me/cards` permite a cualquier jugador autenticado desbloquear cualquier carta, incluidos líderes, sin costo ni límite. La colección no restringe nada en la práctica.
 - **Fuente:** `CartaJugadorController`, `CartaJugadorService.unlockCards()`, `PlayerCardGatewayController` (BFF).
 - **Corrección sugerida:** Que el desbloqueo lo dispare el servidor (mazo inicial al registrarse, recompensas por partida) y quitar o proteger el endpoint público.
-- **Estado:** Conocido.
+- **Estado:** **Parcial (2026-11-30).** Resuelto: un jugador nuevo ya no depende del endpoint para tener cartas. `CartaJugadorService.asegurarColeccionInicial()` le otorga, si su colección está vacía, todas las cartas neutrales no líder con sus copias máximas y un líder por facción (el de id más bajo); con `seed-data.sql` son 14 cartas. Se ejecuta antes de consultar la colección, desbloquear, crear o editar un mazo. **Se mantiene por decisión del dueño del producto:** `POST /players/me/cards` sigue siendo libre y no hay recompensas por partida. Riesgo menor: dos primeras requests simultáneas del mismo jugador pueden chocar con la restricción única `(jugador_id, carta_catalogo_id)` y una responde 409; reintentar la resuelve.
 
 ---
 
