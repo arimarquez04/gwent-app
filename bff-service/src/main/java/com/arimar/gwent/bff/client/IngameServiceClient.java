@@ -144,12 +144,8 @@ public class IngameServiceClient {
                 HttpMethod.DELETE, url, null, Map.of(),
                 new ParameterizedTypeReference<>() {}
         );
-        // ingame responde 204 sin body: GenericRestInvoker devuelve ok = null e isOk() da false (DT-18).
-        boolean exito = response.isOk()
-                || (response.error() == null
-                    && response.httpStatus() != null
-                    && response.httpStatus().is2xxSuccessful());
-        if (!exito) {
+        // ingame responde 204 sin body: desde gwent-commons 0.13.0 isOk() lo trata como éxito (DT-18)
+        if (!response.isOk()) {
             throw errorMapper.toException(cfg.getName(), url, response.httpStatus(), response.error());
         }
     }

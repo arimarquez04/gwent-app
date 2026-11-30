@@ -46,7 +46,7 @@ Spring Boot 3.x microservices (Java 21) with a BFF pattern. All public traffic e
 
 ## gwent-commons Library
 
-All services depend on a shared library (`gwent-commons`, version `0.12.0`) published to local Maven. Key packages:
+All services depend on a shared library (`gwent-commons`, version `0.13.0`, repo `arimarquez04/gwent-commons`) installed to local Maven with `mvn clean install` (release steps in its `REALISING.md`). Since 0.13.0, `ServiceCallResponse.isOk()` means "2xx without ErrorDTO": `ok()` can be null for 204 responses. Key packages:
 
 | Module | Key types |
 |---|---|

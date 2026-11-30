@@ -27,20 +27,10 @@ public class JugadorServiceClient {
                 HttpMethod.POST, url, body, java.util.Map.of(),
                 new ParameterizedTypeReference<>() {}
         );
-        if (!esExito(response)) {
+        // jugador-service responde 204 sin body: desde gwent-commons 0.13.0 isOk() lo trata como éxito (DT-18)
+        if (!response.isOk()) {
             throw errorMapper.toException(cfg.getName(), url, response.httpStatus(), response.error());
         }
-    }
-
-    /**
-     * jugador-service responde 204 sin body, y GenericRestInvoker devuelve entonces ok = null:
-     * isOk() da false aunque la llamada funcionó. Cualquier 2xx sin error es éxito (DT-18).
-     */
-    private static boolean esExito(ServiceCallResponse<?> response) {
-        return response.isOk()
-                || (response.error() == null
-                    && response.httpStatus() != null
-                    && response.httpStatus().is2xxSuccessful());
     }
 
     @Data
