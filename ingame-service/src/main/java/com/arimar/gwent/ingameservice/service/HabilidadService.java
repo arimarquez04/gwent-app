@@ -25,7 +25,7 @@ public class HabilidadService {
     private final CartaPartidaRepository cartaPartidaRepo;
     private final CartaPartidaStateMachine cartaStateMachine;
 
-    private final Random random = new Random();
+    private final Random random;
 
     // ==================== ON-PLAY DISPATCH ====================
 
@@ -99,7 +99,11 @@ public class HabilidadService {
                 .stream()
                 .filter(cp -> cp.getCartaCatalogo().getId().equals(catId))
                 .toList();
-        copias.forEach(cp -> cartaStateMachine.jugar(cp, fila));
+        // MAZO → CAMPO no es una transición válida: pasan por MANO (mismo patrón que LiderService.procesarPickClima)
+        copias.forEach(cp -> {
+            cartaStateMachine.robar(cp);
+            cartaStateMachine.jugar(cp, fila);
+        });
         cartaPartidaRepo.saveAll(copias);
         log.info("[P-{}] MUSTER: {} copia(s) de '{}' pasan al campo en fila {}",
                 partida.getId(), copias.size(), cartaJugada.getCartaCatalogo().getNombre(), fila);

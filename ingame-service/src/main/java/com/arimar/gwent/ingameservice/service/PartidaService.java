@@ -39,7 +39,7 @@ public class PartidaService {
     private final LiderService liderService;
     private final JugadorServiceClient jugadorClient;
 
-    private final Random random = new Random();
+    private final Random random;
 
     // ==================== PUBLIC METHODS ====================
 
@@ -242,8 +242,15 @@ public class PartidaService {
             }
         }
 
-        FilaCarta filaDestino = (esDecoy || esBuenClima || esScorchInst) ? null
-                : determinarFila(carta, req.getFila());
+        // Slot lateral: la fila la elige el jugador (ya validada arriba); el catálogo no la define (DT-21).
+        FilaCarta filaDestino;
+        if (esDecoy || esBuenClima || esScorchInst) {
+            filaDestino = null;
+        } else if (esSlotLateral) {
+            filaDestino = req.getFila();
+        } else {
+            filaDestino = determinarFila(carta, req.getFila());
+        }
 
         if (esSlotLateral) cartaPartida.setEsSlotLateral(true);
 

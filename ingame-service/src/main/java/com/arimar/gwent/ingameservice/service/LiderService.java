@@ -25,7 +25,7 @@ public class LiderService {
     private final CartaPartidaStateMachine cartaStateMachine;
     private final HabilidadService habilidadService;
 
-    private final Random random = new Random();
+    private final Random random;
 
     /**
      * Dispatches the active leader ability for the given player.
