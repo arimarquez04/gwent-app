@@ -33,8 +33,13 @@ gwent:
     issuer: "gwent-auth"
     audience: "gwent-bff"
     ttl-seconds: 900
-    private-key-pem: "classpath:keys/private.pem"
-    public-key-pem: "classpath:keys/public.pem"
+    # Las claves NO van en el repositorio. Por defecto: %LOCALAPPDATA%\GwentMS\keys (o ~/GwentMS/keys
+    # donde no exista LOCALAPPDATA); se cambia con la variable GWENT_JWT_KEYS_DIR. Si no hay ninguna de
+    # las dos, auth-service genera un par nuevo al arrancar (generate-if-missing).
+    keys-dir: "${GWENT_JWT_KEYS_DIR:${LOCALAPPDATA:${user.home}}/GwentMS/keys}"
+    private-key-pem: "${gwent.jwt.keys-dir}/private.pem"
+    public-key-pem: "${gwent.jwt.keys-dir}/public.pem"
+    generate-if-missing: true
 
 paths:
   auth:

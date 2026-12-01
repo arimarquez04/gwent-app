@@ -69,7 +69,7 @@ Gwent MS es el backend de un videojuego de cartas basado en Gwent (el juego dent
 | **BFF** (*Backend for Frontend*) | Patrón donde un servicio concentra todas las llamadas del cliente, haciendo de intermediario entre el frontend y los microservicios internos. Aquí es `bff-service`. |
 | **JWT** (*JSON Web Token*) | Estándar para tokens de autenticación firmados digitalmente. El sistema usa RS256 (firma asimétrica con clave privada/pública). |
 | **JWKS** (*JSON Web Key Set*) | Endpoint estándar que expone las claves públicas de verificación de JWTs. `auth-service` lo publica en `/.well-known/jwks.json`. |
-| **RS256** | Algoritmo de firma JWT que usa un par de claves RSA: `private.pem` para firmar (solo `auth-service`) y `public.pem` para verificar (todos los demás). |
+| **RS256** | Algoritmo de firma JWT que usa un par de claves RSA: `private.pem` para firmar (solo `auth-service`) y la pública, publicada en el endpoint JWKS, para verificar (todos los demás). Las claves viven fuera del repositorio, en `%LOCALAPPDATA%\GwentMS\keys`. |
 | **OAuth2 Resource Server** | Configuración de Spring Security que hace que un servicio valide JWTs de entrada en vez de emitirlos. Todos los servicios excepto `auth-service` la usan. |
 | **Actor** | Record de `gwent-security` [commons] que representa al jugador autenticado dentro de un request: `userId`, `gameId`, `username`, `tag`. Se extrae del JWT en cada servicio via `ActorResolver`. |
 | **RestClient** | Cliente HTTP de Spring (desde 6.1) usado internamente para comunicación entre servicios. Configurado con `AuthForwardingInterceptor` de `gwent-communication` [commons]. |

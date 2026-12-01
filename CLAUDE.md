@@ -64,8 +64,9 @@ All services depend on a shared library (`gwent-commons`, version `0.13.1`, repo
 
 ## Identity & Security Rules
 
-- JWT is RS256, signed by `auth-service` with keys in `resources/keys/private.pem` / `public.pem`.
-- All services validate JWTs with the same `public.pem` via Spring OAuth2 resource server.
+- JWT is RS256, signed by `auth-service`. The key pair is **never in the repo**: it lives in `%LOCALAPPDATA%\GwentMS\keys\{private,public}.pem` (override with the `GWENT_JWT_KEYS_DIR` env var; property `gwent.jwt.keys-dir`). If neither file exists, auth-service generates a new pair at startup (`gwent.jwt.generate-if-missing`); deleting both rotates the key. Its tests use their own pair in `target/test-jwt-keys`.
+- The `kid` is the key's RFC 7638 thumbprint, so after a rotation the other services see an unknown `kid` and re-download the JWKS (`/.well-known/jwks.json`) without a restart. They validate via Spring OAuth2 resource server; no service keeps a copy of `public.pem`.
+- The pair committed before 2026-12-01 (commit 9111784) is still in git history: it was rotated and is no longer accepted.
 - JWT claims: `sub` = userId, `username`, `gameId`, `tag`.
 - **The actor's `playerId` is never sent by the client in the request body.** It is always extracted from the JWT via `ActorResolver` on the server side.
 - BFF propagates the Bearer token as-is when calling internal services.

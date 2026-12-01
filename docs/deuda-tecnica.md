@@ -35,6 +35,7 @@ Este archivo centraliza toda la deuda técnica y las limitaciones conocidas del 
 | [DT-19](#dt-19) | ~~Bugs menores de habilidades confirmados por tests (Señuelo, Scorch, Médico, máquina de estados)~~ (resuelto) | Baja | `ingame-service` | `plan-tests-partidas` |
 | [DT-20](#dt-20) | ~~MUSTER con copias en el mazo falla con 500~~ (resuelto) | Alta | `ingame-service` | `plan-tests-partidas` |
 | [DT-21](#dt-21) | ~~Cuerno y Mardroeme como slot lateral quedan sin fila~~ (resuelto) | Alta | `ingame-service` | `plan-tests-partidas` |
+| [DT-22](#dt-22) | ~~La clave privada que firma los JWT estaba versionada en git~~ (rotada; queda en el historial) | **Crítica** | `auth-service` | revisión de seguridad |
 
 ---
 
@@ -345,3 +346,20 @@ Este archivo centraliza toda la deuda técnica y las limitaciones conocidas del 
 - **Fuente:** `PartidaService.jugarCarta()` (cálculo de `filaDestino`); `seed-data.sql` (filas de esas cartas); test PS-J17.
 - **Corrección sugerida:** para `esSlotLateral`, usar `req.getFila()` como `filaDestino` en lugar de `determinarFila()`.
 - **Estado:** **Resuelto (2026-11-30).** Para cartas de slot lateral, `filaDestino = req.getFila()`. Regresión: PS-J17, PS-J17b (el Cuerno dobla al resolver), PS-J17c (la Mardroeme transforma) y PS-J17d (segundo Cuerno en la misma fila → 422).
+
+---
+
+### DT-22
+**La clave privada que firma los JWT estaba versionada en git**
+
+- **Severidad:** Crítica — con esa clave cualquiera que lea el repositorio puede firmar un token válido a nombre de cualquier jugador.
+- **Servicios:** `auth-service` (y todos los que confían en sus tokens).
+- **Descripción:** `auth-service/src/main/resources/keys/private.pem` y `public.pem` se agregaron en el commit `9111784` (2026-02-06). El `.gitignore` tenía `**/private.pem` y `**/keys/`, pero no tenía efecto: git ignora solo archivos que todavía no rastrea. Además el `kid` era fijo (`gwent-auth-key`), así que una rotación no se notaba en los servicios que cachean el JWKS.
+- **Fuente:** `git ls-files`; `application.yml` de auth-service (`classpath:keys/...`); `JwtService`.
+- **Estado:** **Resuelto (2026-12-01).**
+  - Los dos archivos salieron del repositorio (`git rm --cached`) y se borraron del árbol de trabajo.
+  - El par vive en `%LOCALAPPDATA%\GwentMS\keys` (`GWENT_JWT_KEYS_DIR` lo cambia). Si no existe ninguna de las dos claves, auth-service genera un par RSA 2048 nuevo al arrancar y lo avisa con un WARN. Si existe solo una, no arranca: generar la otra daría un par que no coincide.
+  - El `kid` es la huella RFC 7638 de la clave pública: al rotarla, los demás servicios ven un `kid` desconocido y vuelven a bajar el JWKS sin reiniciarse.
+  - Se generó un par nuevo. Se comprobó que un token firmado con la clave vieja recibe 401 en el BFF, con el `kid` viejo y también con el `kid` actual.
+  - Los tests de auth-service usan su propio par en `target/test-jwt-keys`.
+- **Pendiente:** la clave vieja sigue en el historial de git (y en cualquier clon o fork). Ya no sirve para firmar tokens aceptados, pero quitarla del historial exige reescribirlo (`git filter-repo`) y hacer un push forzado, lo que cambia los hashes de todos los commits desde `9111784`.

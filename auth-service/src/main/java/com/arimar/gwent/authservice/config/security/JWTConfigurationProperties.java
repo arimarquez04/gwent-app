@@ -8,5 +8,7 @@ public record JWTConfigurationProperties(
         String audience,
         long ttlSeconds,
         String privateKeyPem,
-        String publicKeyPem
+        String publicKeyPem,
+        /** Si no existe ninguna de las dos claves (y son rutas de archivo), genera un par nuevo al arrancar. */
+        boolean generateIfMissing
 ) {}

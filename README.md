@@ -94,7 +94,8 @@ flowchart LR
 
 ### Mecanismo JWT (RS256)
 
-- **auth-service** emite tokens firmados con `private.pem` (RS256, Nimbus).
+- **auth-service** emite tokens firmados con `private.pem` (RS256, Nimbus). El par de claves **no está en el repositorio**: vive en `%LOCALAPPDATA%\GwentMS\keys` (otra carpeta con la variable `GWENT_JWT_KEYS_DIR`). Si no existe ninguna de las dos claves, auth-service genera un par nuevo al arrancar; para rotarla, cerrar auth-service, borrar las dos y volver a abrir (los tokens emitidos antes dejan de valer).
+- El `kid` de cada token es la huella (RFC 7638) de la clave pública, así que una rotación cambia el `kid`.
 - **bff-service** y demás microservicios validan tokens usando el endpoint JWKS dinámico del auth-service.
 - La clave pública se descarga una sola vez y se cachea. Solo se re-descarga si aparece un `kid` desconocido (permite rotación de claves sin redesploy).
 - El auto-config centralizado vive en `gwent-security` (`GwentJwtDecoderAutoConfig`) y se activa con la propiedad `gwent.security.jwt.jwks-uri`.
