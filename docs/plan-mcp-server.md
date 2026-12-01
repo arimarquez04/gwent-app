@@ -1,6 +1,6 @@
 # Plan: servidor MCP para que Claude use Gwent MS
 
-- **Estado:** planificación (sin código todavía)
+- **Estado:** fases 0 a 5 hechas (2026-11-30): el módulo `mcp-server/` tiene todas las tools, los resources y los prompts, y está documentado en su [README](../mcp-server/README.md). Faltan la fase 6 (Claude jugando de verdad) y la 7 (opcional). Decisiones tomadas: D1 Spring AI, D2 solo stdio, D3 una cuenta por instancia, D4 confirmar solo `borrar_mazo` y `abandonar_partida`.
 - **Fecha:** 2026-11-30
 - **Objetivo:** un servidor MCP en Java que le dé a una sesión de Claude (Claude Code o Claude Desktop) las herramientas para usar la aplicación como un jugador: consultar su colección, armar mazos, desafiar y jugar partidas, siguiendo las instrucciones que se le den.
 

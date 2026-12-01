@@ -15,8 +15,13 @@ spring:
         stdio: true
         # Lo que Claude lee al conectarse, antes de usar cualquier tool
         instructions: >
-          Servidor de Gwent MS, un juego de cartas por turnos (tres filas, dos vidas, una mano para toda la partida).
-          Cada instancia juega con una sola cuenta, configurada por el usuario. Usá "ping" para comprobar la conexión.
+          Servidor de Gwent MS, un juego de cartas por turnos: tres filas, dos vidas, hasta tres rondas y una mano
+          para toda la partida. Cada instancia juega con una sola cuenta, configurada por el usuario (ver_sesion).
+          Reglas completas en el resource gwent://reglas.
+          Flujo: armar un mazo activo de 22 unidades o más (ver_coleccion, crear_mazo, activar_mazo), desafiar o
+          aceptar un desafío (ver_ranking, desafiar, ver_desafios, aceptar_desafio) y jugar. En la partida, la mesa
+          de ver_partida termina con "Qué podés hacer": las jugadas posibles con sus parámetros exactos. Cuando no te
+          toca, usá esperar_turno. borrar_mazo y abandonar_partida no se deshacen: confirmá con el usuario antes.
 
   http:
     client:

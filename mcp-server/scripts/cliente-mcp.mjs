@@ -41,6 +41,11 @@ export class ClienteMcp {
     return { texto: r.content?.map(c => c.text).join("\n") ?? "", error: !!r.isError };
   }
 
+  /** Cualquier otro método del protocolo: resources/list, resources/read, prompts/list, prompts/get… */
+  rpc(method, params = {}) {
+    return this.#pedir(method, params);
+  }
+
   cerrar() {
     this.#proc.kill();
   }
