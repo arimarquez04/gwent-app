@@ -62,6 +62,43 @@ public class ColeccionTools {
         });
     }
 
+    @McpTool(name = "desbloquear_cartas",
+            description = "Desbloquea copias de cartas del catálogo para la colección del jugador (gratis). Cada carta tiene un "
+                    + "máximo de copias: lo que pase de ese máximo se ignora. Devuelve cuántas copias quedaron de cada una.",
+            annotations = @McpTool.McpAnnotations(title = "Desbloquear cartas", readOnlyHint = false, destructiveHint = false, idempotentHint = false, openWorldHint = false))
+    public String desbloquearCartas(
+            @McpToolParam(description = "Ids de catálogo de las cartas (el [id N] de ver_catalogo). Sin repetir.", required = true) List<Long> cartaIds,
+            @McpToolParam(description = "Cuántas copias agregar de cada una (1 a 3, por defecto 1).", required = false) Integer copias) {
+        if (cartaIds == null || cartaIds.isEmpty()) {
+            throw new IllegalArgumentException("Indicá al menos una carta (cartaIds).");
+        }
+        List<Long> ids = cartaIds.stream().distinct().toList();
+        int veces = copias == null ? 1 : Math.max(1, Math.min(3, copias));
+        return Trazabilidad.ejecutar("desbloquear_cartas", () -> {
+            Map<Long, Carta> catalogo = bff.get("/api/v1/cards", new ParameterizedTypeReference<List<Carta>>() { }).stream()
+                    .collect(Collectors.toMap(Carta::id, c -> c));
+            List<Long> inexistentes = ids.stream().filter(id -> !catalogo.containsKey(id)).toList();
+            if (!inexistentes.isEmpty()) {
+                throw new IllegalArgumentException("Estas cartas no existen en el catálogo: " + inexistentes + ". Los ids salen de ver_catalogo.");
+            }
+            // El backend da 404 si un id se repite en el mismo pedido: se manda un pedido por copia, con ids distintos.
+            for (int i = 0; i < veces; i++) {
+                bff.post("/api/v1/players/me/cards", new com.arimar.gwent.mcp.bff.dto.Dto.Desbloquear(ids),
+                        new ParameterizedTypeReference<List<CartaJugador>>() { });
+            }
+            Map<Long, Integer> tengo = bff.get("/api/v1/players/me/cards", new ParameterizedTypeReference<List<CartaJugador>>() { }).stream()
+                    .collect(Collectors.toMap(cj -> cj.carta().id(), CartaJugador::cantidad, Integer::sum));
+            StringBuilder sb = new StringBuilder("Listo. Copias en tu colección:\n");
+            ids.forEach(id -> {
+                Carta c = catalogo.get(id);
+                int n = tengo.getOrDefault(id, 0);
+                sb.append("  [id ").append(id).append("] ").append(c.nombre()).append(": ").append(n).append(" de ").append(c.maxCopias())
+                        .append(n >= c.maxCopias() ? " (completa)" : "").append('\n');
+            });
+            return sb.toString().stripTrailing();
+        });
+    }
+
     private static boolean coincide(Carta c, String faccion, String tipo) {
         return (faccion == null || faccion.equals(c.faccion())) && (tipo == null || tipo.equals(c.tipo()));
     }

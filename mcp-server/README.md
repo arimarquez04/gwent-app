@@ -2,7 +2,7 @@
 
 Servidor MCP para que una sesión de Claude (Claude Code o Claude Desktop) use Gwent MS como un jugador. Es un cliente del BFF, igual que el frontend. Plan completo y fases: [docs/plan-mcp-server.md](../docs/plan-mcp-server.md).
 
-**Estado:** Fase 2. Tools de conexión y de consulta (todas de solo lectura).
+**Estado:** Fase 3. Tools de conexión, de consulta y de acción fuera de la partida.
 
 ## Tools
 
@@ -18,6 +18,18 @@ Servidor MCP para que una sesión de Claude (Claude Code o Claude Desktop) use G
 | `ver_mazo` | `mazoId` | Detalle de un mazo y cuántas unidades le faltan para activarlo. |
 | `ver_desafios` | — | Desafíos recibidos y enviados pendientes, con apodos. |
 | `ver_partida` | `partidaId?` | La mesa completa: turno, vidas, filas, clima, mano (con los ids para jugar), cementerios y rondas. Sin id, la partida en curso. |
+| `desbloquear_cartas` | `cartaIds`, `copias?` (1-3) | Agrega copias a la colección (un pedido por copia: el backend rechaza ids repetidos). |
+| `crear_mazo` | `nombre`, `faccion`, `cartas` [{`cartaId`, `cantidad`}], `liderId?` | Crea un mazo inactivo. |
+| `editar_mazo` | `mazoId`, `nombre?`, `liderId?`, `quitarLider?`, `cartas?` | Lo que no se indica queda igual; `cartas` reemplaza todas. |
+| `activar_mazo` | `mazoId` | Lo deja listo para jugar (22 unidades mínimas; uno activo por facción). |
+| `borrar_mazo` ⚠️ | `mazoId` | `destructiveHint`: la descripción le pide a Claude confirmar con el usuario. |
+| `desafiar` | `jugadorId`, `mazoId` | Envía un desafío (el `jugadorId` sale de `ver_ranking`). |
+| `aceptar_desafio` | `desafioId`, `mazoId` | Empieza la partida (en mulligan). |
+| `rechazar_desafio`, `cancelar_desafio` | `desafioId` | Rechazar uno recibido o cancelar uno enviado. |
+
+Las reglas (copias, facción, límites, 22 unidades) las valida el backend: si rechaza algo, Claude recibe su mensaje con `isError`. Lo que se puede detectar antes de llamar (una carta repetida, 0 copias, una facción inexistente, una edición sin cambios) se explica sin llamar al BFF.
+
+`scripts/cliente-mcp.mjs` es un cliente MCP mínimo para probar escenarios con varias llamadas en la misma sesión y con varias cuentas a la vez (como `gwent-a` y `gwent-b`).
 
 Las salidas son texto pensado para el modelo (`texto/Formato.java`): siempre traen los ids que hacen falta para la próxima acción, con la forma `[id 812]`, y explican las habilidades en castellano (`texto/Textos.java`). Los filtros aceptan cómo lo escribe Claude: `"reino del norte"`, `"Scoia'tael"`, `"unidad"`.
 

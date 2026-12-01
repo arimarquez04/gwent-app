@@ -165,7 +165,9 @@ public final class Formato {
     /** El estado completo de la mesa, desde el punto de vista del jugador de la sesión. */
     public static String partida(Partida p, String miNombre, String rival) {
         StringBuilder sb = new StringBuilder();
-        sb.append("Partida ").append(p.id()).append(" — ronda ").append(p.rondaActual()).append(" — ").append(situacion(p, rival)).append("\n\n");
+        // En el mulligan el backend informa rondaActual = 0: se omite, la situación ya dice "MULLIGAN".
+        sb.append("Partida ").append(p.id()).append(p.rondaActual() > 0 ? " — ronda " + p.rondaActual() : "")
+                .append(" — ").append(situacion(p, rival)).append("\n\n");
 
         sb.append(lado("Vos (" + miNombre + ")", p.yo())).append('\n');
         sb.append(lado("Rival (" + rival + ")", p.oponente())).append('\n');

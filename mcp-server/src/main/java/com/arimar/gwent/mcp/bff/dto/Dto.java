@@ -72,6 +72,35 @@ public final class Dto {
     public record Ronda(int numeroRonda, int miPuntaje, int puntajeOponente, String ganadorId, boolean empate) {
     }
 
+    // ==================== Pedidos (lo que se manda al BFF) ====================
+
+    /** Una carta del mazo y sus copias, en crear y editar. */
+    public record EntradaMazo(long cartaCatalogoId, int cantidad) {
+    }
+
+    /** POST /api/v1/players/me/mazos. liderId puede ser null (mazo sin líder). */
+    public record CrearMazo(String nombre, String faccion, Long liderId, List<EntradaMazo> cardEntries) {
+    }
+
+    /**
+     * PUT /api/v1/players/me/mazos/{id}. Cada campo en null deja ese dato como está; liderId = -1 quita el líder;
+     * cardEntries, si viene, reemplaza todas las cartas del mazo.
+     */
+    public record EditarMazo(String nombre, Long liderId, List<EntradaMazo> cardEntries) {
+    }
+
+    /** POST /api/v1/players/me/cards: +1 copia de cada carta. Un id repetido en el mismo pedido da 404. */
+    public record Desbloquear(List<Long> cardIds) {
+    }
+
+    /** POST /api/v1/solicitudes. */
+    public record Desafiar(String oponenteId, long mazoId) {
+    }
+
+    /** POST /api/v1/solicitudes/{id}/aceptar. */
+    public record Aceptar(long mazoId) {
+    }
+
     /** GET /api/v1/partidas/{id} y /activa. estado: MULLIGAN, EN_CURSO o TERMINADA. */
     public record Partida(long id, String estado, int rondaActual, boolean esMiTurno, JugadorPartida yo,
                           JugadorPartida oponente, List<Ronda> rondas, List<CartaPartida> climaEnCampo,

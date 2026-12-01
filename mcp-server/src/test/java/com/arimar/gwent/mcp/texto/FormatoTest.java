@@ -117,6 +117,15 @@ class FormatoTest {
         }
 
         @Test
+        void enElMulliganNoDiceRondaCero() {
+            JugadorPartida yo = jugador(YO, List.of(), tablero(List.of(), 0, null), false, false);
+            JugadorPartida rival = jugador(RIVAL, null, tablero(List.of(), 0, null), false, false);
+            Partida p = new Partida(11, "MULLIGAN", 0, false, yo, rival, List.of(), List.of(), null, null, false);
+
+            assertThat(Formato.partida(p, "Ari#0420", "Bea")).startsWith("Partida 11 — MULLIGAN: podés cambiar");
+        }
+
+        @Test
         void terminadaPorAbandono() {
             JugadorPartida yo = jugador(YO, List.of(), tablero(List.of(), 0, null), false, true);
             JugadorPartida rival = jugador(RIVAL, null, tablero(List.of(), 0, null), false, true);
