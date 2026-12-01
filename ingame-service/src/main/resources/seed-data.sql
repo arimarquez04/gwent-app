@@ -229,8 +229,9 @@ CREATE TABLE gw_ronda (
 --     No renombrar esas tres cartas sin cambiar el servicio.
 --   * ENLACE_APRETADO / VINCULO_ESTRECHO multiplican por copias con el mismo nombre.
 --   * MUSTER trae las copias de la misma carta (mismo id) del mazo.
---   * Colección inicial (DT-17): todas las neutrales no líder con sus copias
---     máximas + el líder de id más bajo de cada facción (el primero de cada bloque).
+--   * Colección inicial (DT-17): todas las neutrales no líder y todas las unidades
+--     no héroe de cada facción, con sus copias máximas, + el líder de id más bajo
+--     de cada facción (el primero de cada bloque).
 -- ============================================================
 
 INSERT INTO gw_carta_catalogo

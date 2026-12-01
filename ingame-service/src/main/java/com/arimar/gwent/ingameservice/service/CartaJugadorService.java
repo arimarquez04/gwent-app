@@ -30,30 +30,57 @@ public class CartaJugadorService {
     private final CartaCatalogoRepository cartaCatalogoRepo;
 
     /**
-     * Colección inicial (DT-17): si el jugador todavía no tiene ninguna carta, le otorga todas las cartas neutrales
-     * (no líderes) con sus copias máximas y un líder por facción (el de id más bajo). Como la colección solo crece,
-     * "vacía" equivale a "nunca la recibió". Se llama antes de cualquier operación sobre la colección o los mazos.
+     * Colección inicial (DT-17). Alcanza para armar un mazo de cualquier facción (22 unidades o más con las neutrales):
+     * <ul>
+     *   <li>todas las cartas neutrales que no son líderes, con sus copias máximas;</li>
+     *   <li>todas las unidades <b>no héroe</b> de cada facción, con sus copias máximas;</li>
+     *   <li>un líder por facción (el de id más bajo).</li>
+     * </ul>
+     * Quedan para desbloquear los héroes, los demás líderes y las especiales y climas de facción.
+     *
+     * <p>Completa en vez de otorgar una sola vez: agrega lo que falte y sube a la cantidad inicial lo que tenga menos
+     * copias, así también los jugadores que recibieron una colección inicial más chica quedan al día. Nunca quita nada:
+     * la colección solo crece. Si ya está completa no guarda nada. Se llama antes de cualquier operación sobre la
+     * colección o los mazos.
      */
     @Transactional
     public void asegurarColeccionInicial(UUID jugadorId) {
-        if (cartaJugadorRepo.existsByJugadorId(jugadorId)) return;
+        Map<Long, CartaJugador> propias = cartaJugadorRepo.findByJugadorId(jugadorId).stream()
+                .collect(Collectors.toMap(cj -> cj.getCartaCatalogo().getId(), cj -> cj, (a, b) -> a));
 
+        List<CartaJugador> cambios = new ArrayList<>();
+        coleccionInicial().forEach((carta, cantidad) -> {
+            CartaJugador cj = propias.get(carta.getId());
+            if (cj == null) {
+                cambios.add(nueva(jugadorId, carta, cantidad));
+            } else if (cj.getCantidad() < cantidad) {
+                cj.setCantidad(cantidad);
+                cambios.add(cj);
+            }
+        });
+        if (cambios.isEmpty()) return;
+
+        cartaJugadorRepo.saveAll(cambios);
+        log.info("Colección inicial completada para {}: {} carta(s) agregadas o con más copias", jugadorId, cambios.size());
+    }
+
+    /** Cada carta de la colección inicial con la cantidad de copias que se otorga. */
+    private Map<CartaCatalogo, Integer> coleccionInicial() {
         List<CartaCatalogo> catalogo = cartaCatalogoRepo.findAll().stream()
                 .filter(c -> c.getDeletedAt() == null)
                 .toList();
-        List<CartaJugador> inicial = new ArrayList<>();
+        Map<CartaCatalogo, Integer> inicial = new java.util.LinkedHashMap<>();
         catalogo.stream()
-                .filter(c -> c.getFaccion() == Faccion.NEUTRAL && c.getTipo() != TipoCarta.LIDER)
-                .forEach(c -> inicial.add(nueva(jugadorId, c, Math.max(1, c.getMaxCopias()))));
+                .filter(c -> (c.getFaccion() == Faccion.NEUTRAL && c.getTipo() != TipoCarta.LIDER)
+                        || (c.getTipo() == TipoCarta.UNIDAD && !c.isEsHeroe()))
+                .forEach(c -> inicial.put(c, Math.max(1, c.getMaxCopias())));
         catalogo.stream()
                 .filter(c -> c.getTipo() == TipoCarta.LIDER)
                 .collect(Collectors.groupingBy(CartaCatalogo::getFaccion,
                         Collectors.minBy(Comparator.comparing(CartaCatalogo::getId))))
                 .values()
-                .forEach(lider -> lider.ifPresent(l -> inicial.add(nueva(jugadorId, l, 1))));
-
-        cartaJugadorRepo.saveAll(inicial);
-        log.info("Colección inicial otorgada a {}: {} carta(s)", jugadorId, inicial.size());
+                .forEach(lider -> lider.ifPresent(l -> inicial.put(l, 1)));
+        return inicial;
     }
 
     private static CartaJugador nueva(UUID jugadorId, CartaCatalogo carta, int cantidad) {

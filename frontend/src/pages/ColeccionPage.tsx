@@ -43,7 +43,7 @@ export function ColeccionPage() {
   return (
     <>
       <div className="head"><div><h1>Colección</h1>
-        <p>Tenés {tengo} de {catalogo.length} cartas. Al empezar recibís las neutrales y un líder por facción; el resto se desbloquea acá.</p></div></div>
+        <p>Tenés {tengo} de {catalogo.length} cartas. Al empezar recibís las neutrales, las unidades que no son héroes de cada facción y un líder por facción: alcanza para armar un mazo de cualquiera. Los héroes, los demás líderes y las especiales se desbloquean acá.</p></div></div>
       <section className="panel">
         <div className="chips" role="group" aria-label="Facción">
           <button className="chip" aria-pressed={faccion === "TODAS"} onClick={() => setFaccion("TODAS")}>Todas</button>
