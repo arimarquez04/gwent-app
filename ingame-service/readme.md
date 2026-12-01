@@ -1,57 +1,62 @@
 # ingame-service
 
-Microservicio responsable del catálogo de cartas, cartas desbloqueadas por jugador, mazos y lógica completa de partidas.
+Microservicio responsable del catálogo de cartas, la colección de cada jugador, los mazos y toda la lógica de las partidas (turnos, rondas, habilidades y líderes).
 
-**Puerto:** 8083 · **Path base:** `/ingame/v1`
+**Puerto:** 8083 · **Path base:** `/ingame/v1` · Todos los endpoints exigen JWT; el jugador sale del token (`ActorResolver`), nunca del body.
+
+Documentación relacionada: [AbilityRules.md](../AbilityRules.md) (reglas de habilidades), [MachineStates.md](../MachineStates.md) (estados de una carta), [docs/procesos/ingame-ciclo-partida.md](../docs/procesos/ingame-ciclo-partida.md) y [docs/procesos/ingame-mazos-y-cartas.md](../docs/procesos/ingame-mazos-y-cartas.md).
 
 ---
 
-## Endpoints implementados
+## Endpoints
+
+Las respuestas correctas van envueltas en `GenericResponseDTO` (`data`); los errores, en `ErrorDTO`.
 
 ### Catálogo de cartas
 
 | Método | Path | Descripción |
 |---|---|---|
-| `GET` | `/ingame/v1/cards` | Listar cartas (filtros opcionales) |
-| `GET` | `/ingame/v1/cards/{id}` | Obtener carta por ID |
+| `GET` | `/ingame/v1/cards` | Listar cartas. Filtros opcionales y combinables: `faccion`, `fila`, `tipo`, `esHeroe`, `habilidad`, `esEspecial` |
+| `GET` | `/ingame/v1/cards/{id}` | Obtener una carta |
 
-Filtros disponibles para `GET /cards`: `faccion`, `fila`, `tipo`, `esHeroe`, `habilidad`, `esEspecial`
-
-### Cartas del jugador
+### Colección del jugador
 
 | Método | Path | Descripción |
 |---|---|---|
-| `POST` | `/ingame/v1/players/me/cards` | Desbloquear cartas `{ cardIds: [...] }` |
-| `GET` | `/ingame/v1/players/me/cards` | Listar cartas desbloqueadas |
+| `GET` | `/ingame/v1/players/me/cards` | Cartas del jugador, con `cantidad` (copias) |
+| `POST` | `/ingame/v1/players/me/cards` | Desbloquear: `{ "cardIds": [...] }` suma **una copia** de cada carta, sin pasar de `maxCopias` (lo que excede se ignora). Un id repetido en el mismo pedido da 404. Es gratis y libre (DT-17). |
 
 ### Mazos
 
 | Método | Path | Descripción |
 |---|---|---|
-| `POST` | `/ingame/v1/players/me/mazos` | Crear mazo (201) |
-| `GET` | `/ingame/v1/players/me/mazos` | Listar mis mazos |
-| `GET` | `/ingame/v1/players/me/mazos/{id}` | Obtener mazo por ID |
-| `PUT` | `/ingame/v1/players/me/mazos/{id}` | Editar mazo |
-| `PATCH` | `/ingame/v1/players/me/mazos/{id}/activate` | Activar mazo |
-| `DELETE` | `/ingame/v1/players/me/mazos/{id}` | Eliminar mazo (204) |
+| `POST` | `/ingame/v1/players/me/mazos` | Crear mazo (201, queda `INACTIVO`) |
+| `GET` | `/ingame/v1/players/me/mazos` | Listar mis mazos (sin los archivados) |
+| `GET` | `/ingame/v1/players/me/mazos/{id}` | Obtener un mazo |
+| `PUT` | `/ingame/v1/players/me/mazos/{id}` | Editar: lo que llega en `null` queda igual; `liderId: -1` quita el líder; `cardEntries` reemplaza todas las cartas |
+| `PATCH` | `/ingame/v1/players/me/mazos/{id}/activate` | Activar (el activo anterior de esa facción pasa a `INACTIVO`) |
+| `DELETE` | `/ingame/v1/players/me/mazos/{id}` | Borrar (204). Si se usó en alguna partida, se archiva |
 
 ### Partidas
 
 | Método | Path | Descripción |
 |---|---|---|
-| `POST` | `/ingame/v1/partidas` | Crear partida |
-| `GET` | `/ingame/v1/partidas/{id}` | Ver estado de la partida |
-| `POST` | `/ingame/v1/partidas/{id}/mulligan` | Fase de mulligan (intercambiar 0-2 cartas) |
-| `POST` | `/ingame/v1/partidas/{id}/jugar-carta` | Jugar carta en una fila |
-| `POST` | `/ingame/v1/partidas/{id}/pasar` | Pasar turno (definitivo para la ronda) |
-| `POST` | `/ingame/v1/partidas/{id}/usar-lider` | Activar habilidad del líder (una vez por partida) |
+| `POST` | `/ingame/v1/partidas` | Crear partida (201). **Solo la llama solicitud-service** al aceptar un desafío; el BFF no la expone. Recibe el mazo de los dos jugadores (DT-03). |
+| `GET` | `/ingame/v1/partidas/activa` | La partida en curso del jugador (404 si no tiene) |
+| `GET` | `/ingame/v1/partidas/{id}` | Estado de la partida desde el punto de vista del jugador (la mano del rival no se ve). Reintenta la notificación del resultado si quedó pendiente. |
+| `POST` | `/ingame/v1/partidas/{id}/mulligan` | Cambiar 0 a 2 cartas de la mano `{ "cartaPartidaIds": [...] }` |
+| `POST` | `/ingame/v1/partidas/{id}/jugar-carta` | Jugar una carta `{ cartaPartidaId, fila?, targetCartaId?, reviveCartaId?, reviveFila? }` |
+| `POST` | `/ingame/v1/partidas/{id}/usar-lider` | Habilidad del líder, una vez por partida `{ targetCartaPartidaId?, descartarIds? }` |
+| `POST` | `/ingame/v1/partidas/{id}/pasar` | Pasar la ronda |
+| `POST` | `/ingame/v1/partidas/{id}/abandonar` | Abandonar: la partida termina y gana el rival (DT-12) |
+| `GET` | `/ingame/v1/partidas/{id}/resultado` | **Interno:** resultado verificable de una partida (ganador, empate, abandono). Lo usa jugador-service para comprobar cada resultado antes de sumarlo (DT-13). No reintenta la notificación, para no armar un bucle entre servicios. |
 
 ---
 
 ## Entidades
 
 ### `gw_carta_catalogo`
-Catálogo global de cartas. Precargado via `seed-data.sql` (41 cartas normales + 18 líderes).
+Catálogo global, cargado por `seed-data.sql` (catálogo propio: **73 cartas + 18 líderes**; cada facción tiene 23-24 unidades).
 
 | Campo | Tipo |
 |---|---|
@@ -61,76 +66,90 @@ Catálogo global de cartas. Precargado via `seed-data.sql` (41 cartas normales +
 | `tipo` | Enum: UNIDAD, CLIMA, ESPECIAL, LIDER |
 | `fila` | Enum nullable: CUERPO_A_CUERPO, DISTANCIA, ASEDIO, AGIL |
 | `fuerza` | Integer nullable |
-| `fuerzaTransformada` | Integer nullable — fuerza del Berserker transformado por Mardroeme |
-| `habilidad` | Enum: NINGUNA, ESPIA, MEDICO, ENLACE_APRETADO, REFUERZO_MORAL, DECOY, VINCULO_ESTRECHO, MUSTER, CLIMA_LIMPIO, SCORCH, SCORCH_FILA, BERSERKER, MARDROEME, CUERNO_DEL_COMANDANTE, TORMENTA_SKELLIGE, y 18 valores LIDER_* |
-| `esHeroe` | boolean — inmune a clima, Horn, MORAL y Scorch |
+| `fuerzaTransformada` | Integer nullable: fuerza del berserker transformado |
+| `habilidad` | Enum `HabilidadCarta`: NINGUNA, ESPIA, MEDICO, MUSTER, DECOY, CLIMA_LIMPIO, SCORCH, SCORCH_FILA, BERSERKER, MARDROEME, ENLACE_APRETADO, VINCULO_ESTRECHO, REFUERZO_MORAL, CUERNO_DEL_COMANDANTE, TORMENTA_SKELLIGE, ESCUDO_IMPENETRABLE y 18 valores `LIDER_*` |
+| `esHeroe` | boolean: inmune a clima, cuerno, moral y quema |
 | `maxCopias` | int |
 | `imagenUrl` | String nullable |
-| `createdAt` | LocalDateTime |
+| `createdAt`, `modifiedAt`, `deletedAt` | LocalDateTime |
 
 ### `gw_carta_jugador`
-Cartas desbloqueadas por cada jugador. UniqueConstraint(jugador_id, carta_catalogo_id).
+Colección de cada jugador: `jugadorId`, `cartaCatalogo`, `cantidad` (copias, hasta `maxCopias`), `unlockedAt`. UniqueConstraint(jugador_id, carta_catalogo_id).
 
 ### `gw_mazo`
-Mazo de un jugador. Estado: ACTIVO / INACTIVO. Máximo 3 por facción por jugador. Campo `lider` (ManyToOne CartaCatalogo, nullable).
+Mazo de un jugador: `jugadorId`, `faccion`, `nombre`, `estado` (ACTIVO / INACTIVO), `lider` (ManyToOne CartaCatalogo, nullable), `createdAt`, `modifiedAt`, `deletedAt` (archivado, DT-16).
 
 ### `gw_mazo_carta`
-Relación mazo ↔ carta del catálogo con cantidad. UniqueConstraint(mazo_id, carta_catalogo_id).
+Relación mazo ↔ carta con `cantidad`. UniqueConstraint(mazo_id, carta_catalogo_id).
 
 ### `gw_partida`
+
 | Campo | Descripción |
 |---|---|
 | `id` | Long (PK) |
-| `jugadorUnoId / jugadorDosId` | UUID de cada jugador |
-| `mazoJugadorUno / mazoJugadorDos` | ManyToOne Mazo |
+| `jugadorUnoId` / `jugadorDosId` | UUID de cada jugador (el que aceptó el desafío es el jugador uno) |
+| `mazoJugadorUno` / `mazoJugadorDos` | ManyToOne Mazo |
+| `liderJugadorUno` / `liderJugadorDos` | Líder de cada mazo **al crear la partida** (DT-15): editar el mazo después no cambia el líder de una partida en curso |
 | `estado` | MULLIGAN, EN_CURSO, TERMINADA |
-| `rondaActual` | int (1-3) |
+| `rondaActual` | int: 0 durante el mulligan, después 1 a 3 |
 | `turnoJugadorId` | UUID del jugador con turno |
-| `vidasJugadorUno / vidasJugadorDos` | int (0-2) |
-| `jugadorUnoPaso / jugadorDosPaso` | boolean — si ya pasó en la ronda |
-| `jugadorUnoMulligan / jugadorDosMulligan` | boolean — si ya completó el mulligan |
-| `liderUsadoJugadorUno / liderUsadoJugadorDos` | boolean — si la habilidad de líder ya fue activada |
-| `cartasReveladasJ1 / cartasReveladasJ2` | String VARCHAR(200) — IDs separados por coma de cartas reveladas por LIDER_REVEAL_HAND |
+| `vidasJugadorUno` / `vidasJugadorDos` | int (0-2) |
+| `jugadorUnoPaso` / `jugadorDosPaso` | boolean: si ya pasó en la ronda |
+| `jugadorUnoMulligan` / `jugadorDosMulligan` | boolean: si ya hizo el mulligan |
+| `liderUsadoJugadorUno` / `liderUsadoJugadorDos` | boolean: si ya usó el líder (o lo anuló LIDER_CANCEL_LEADER) |
+| `cartasReveladasJ1` / `cartasReveladasJ2` | VARCHAR(200): ids de cartas reveladas por LIDER_REVEAL_HAND |
 | `ganadorId` | UUID nullable |
 | `empate` | boolean |
+| `abandonadaPor` | UUID nullable: quién abandonó, si terminó por abandono |
+| `resultadoNotificado` | Boolean: `false` = resultado pendiente de registrar en jugador-service, `true` = registrado, `null` = partida anterior al mecanismo (DT-11) |
+| `createdAt` / `finishedAt` | LocalDateTime |
 
 ### `gw_carta_partida`
-Cada instancia de carta dentro de una partida.
+Cada carta dentro de una partida.
 
 | Campo | Descripción |
 |---|---|
-| `id` | Long (PK) |
+| `id` | Long (PK): es el `cartaPartidaId` que se usa para jugarla |
 | `partida` | ManyToOne Partida |
-| `jugadorId` | UUID del propietario actual (puede cambiar con ESPIA/STEAL_GRAVEYARD) |
+| `jugadorId` | UUID del propietario actual (cambia con ESPIA y LIDER_STEAL_GRAVEYARD) |
 | `cartaCatalogo` | ManyToOne CartaCatalogo |
-| `zona` | ZonaCarta: MAZO, MANO, CAMPO, CEMENTERIO |
-| `filaEnCampo` | FilaCarta nullable — fila donde está en campo |
-| `transformado` | boolean — true si el Berserker fue transformado por Mardroeme |
-| `esSlotLateral` | boolean — true para Cuerno del Comandante y Mardroeme ESPECIAL en slot lateral |
+| `zona` | MAZO, MANO, CAMPO, CEMENTERIO (transiciones en `CartaPartidaStateMachine`) |
+| `filaEnCampo` | FilaCarta nullable: fila donde está en el campo |
+| `transformado` | boolean: berserker transformado por MARDROEME |
+| `esSlotLateral` | boolean: cuerno o MARDROEME ocupando el espacio lateral de una fila |
 
 ### `gw_ronda`
-Resultado de cada ronda. Campos: `numeroRonda`, `puntajeJugadorUno/Dos`, `ganadorId`, `empate`.
+Resultado de cada ronda: `numeroRonda`, `puntajeJugadorUno` / `puntajeJugadorDos`, `ganadorId`, `empate`.
 
 ---
 
-## Reglas de negocio (mazos)
+## Reglas de negocio
 
-- Máx 3 mazos por facción → 409
-- Solo cartas de la misma facción + NEUTRAL → 422
-- Solo cartas desbloqueadas por el jugador → 422
-- Cartas de tipo LIDER no van en `cardEntries`, se asignan en `liderId` → 422
-- `liderId: -1` en `PUT` quita el líder
-- Para activar: mínimo 22 cartas de tipo UNIDAD → 422
-- Al activar un mazo, el mazo ACTIVO previo de esa facción pasa a INACTIVO
+### Colección
 
-## Reglas de negocio (partidas)
+- **Colección inicial (DT-17):** antes de consultar la colección, desbloquear o crear/editar un mazo, el jugador recibe lo que le falte de: todas las neutrales no líder y todas las **unidades no héroe** de cada facción (con `maxCopias`), y un líder por facción (el de id más bajo). Alcanza para armar un mazo de cualquier facción. Completa sin quitar nada, así que también pone al día a jugadores con una colección anterior.
+- Quedan para desbloquear: los héroes, los demás líderes y las especiales y climas de facción.
 
-- Solo el jugador con turno puede jugar carta o usar líder
-- El líder se activa **una vez por partida**; consume turno → 409 si ya usado
-- Auto-pass si la mano queda vacía tras jugar
-- Si el oponente ya pasó, el jugador mantiene el turno al jugar
-- Cuando ambos pasan → resolución de ronda automática
-- Líderes auto-activados: LIDER_CANCEL_LEADER al crear partida; LIDER_DRAW_EXTRA al completar mulligan
+### Mazos
+
+- Máximo 3 mazos por facción (los archivados no cuentan) → 409.
+- Solo cartas de la facción del mazo y neutrales → 422.
+- Cada entrada necesita `cartaCatalogoId`, sin repetir, con `cantidad >= 1` y **sin pasar las copias que el jugador tiene** (DT-14) → 422.
+- Las cartas `LIDER` no van en `cardEntries`: se asignan con `liderId`, de la misma facción → 422.
+- Para activar: al menos `gwent.mazos.min-unidades` cartas de tipo UNIDAD (**22**, configurable en `MazoReglasConfig`) → 422. Al activar y al crear una partida se revalida contra la colección actual.
+- Editar un mazo activo que queda por debajo del mínimo lo pasa a INACTIVO (no se rechaza: no hay endpoint para desactivar).
+- Borrar un mazo usado en alguna partida lo **archiva** (`deletedAt`): deja de listarse y de contar para el límite, pero la partida conserva su referencia (DT-16).
+
+### Partidas
+
+- Una sola partida en curso por jugador: crear otra con cualquiera de los dos jugadores ocupado → 409. No se puede jugar contra uno mismo → 422. Los dos mazos tienen que estar activos y ser jugables → 422.
+- Mano inicial de 10 cartas; en el mulligan se cambian hasta 2. El primer turno se sortea.
+- Solo juega el jugador con turno (409). Un jugador que pasó no juega más en esa ronda (409). Si la mano queda vacía, pasa solo. Si el rival ya pasó, el jugador conserva el turno al jugar.
+- Cuando pasan los dos se resuelve la ronda: el que pierde pierde una vida, en un empate pierden los dos. Después de la ronda 1 cada uno roba 2 cartas; después de la 2, roba 1. Empieza la ronda siguiente quien ganó la anterior.
+- La partida termina cuando alguien queda sin vidas (los dos a la vez: empate) o después de 3 rondas (gana quien tiene más vidas).
+- El líder se usa una vez por partida y consume el turno → 409 si ya se usó. Se aplican solos: LIDER_CANCEL_LEADER al crear la partida y LIDER_DRAW_EXTRA al terminar el mulligan.
+- Abandonar se puede en MULLIGAN o EN_CURSO, sin importar el turno: gana el rival y se guarda `abandonadaPor` → 409 si ya terminó.
+- Las cartas `ESPECIAL` con `ESCUDO_IMPENETRABLE` se rechazan con 422 (no implementada, DT-04); el catálogo actual no tiene ninguna.
 
 ---
 
@@ -138,24 +157,34 @@ Resultado de cada ronda. Campos: `numeroRonda`, `puntajeJugadorUno/Dos`, `ganado
 
 | Tipo | Habilidades |
 |---|---|
-| **Activas (on-play)** | ESPIA, MEDICO, MUSTER, DECOY, CLIMA_LIMPIO, SCORCH, SCORCH_FILA, BERSERKER, MARDROEME |
-| **Pasivas (al calcular)** | ENLACE_APRETADO, VINCULO_ESTRECHO, REFUERZO_MORAL, CUERNO_DEL_COMANDANTE |
-| **Clima** | NINGUNA (fila única), TORMENTA_SKELLIGE (DISTANCIA + ASEDIO) |
-| **Líderes** | 18 habilidades LIDER_* — ver [AbilityRules.md](../AbilityRules.md#habilidades-de-líder) |
+| **Al jugarse** | ESPIA, MEDICO, MUSTER, DECOY, CLIMA_LIMPIO, SCORCH, SCORCH_FILA, BERSERKER, MARDROEME |
+| **Al calcular la fuerza** | ENLACE_APRETADO, VINCULO_ESTRECHO, REFUERZO_MORAL, CUERNO_DEL_COMANDANTE |
+| **Clima** | Una fila por carta; TORMENTA_SKELLIGE afecta distancia y asedio. Bajo clima, cada unidad no héroe vale 1 y ningún otro efecto la mejora |
+| **Espacio lateral** | Cuerno (ESPECIAL) y MARDROEME ocupan el espacio lateral de una fila: uno por fila y por jugador |
+| **Líderes** | 18 habilidades `LIDER_*` (`LiderService`); ver [AbilityRules.md](../AbilityRules.md#habilidades-de-líder) |
 
 ---
 
-## Comunicación saliente
+## Comunicación con otros servicios
 
-ingame-service llama a jugador-service al terminar una partida para actualizar estadísticas.
+| Dirección | Cliente | Llamada | Para qué |
+|---|---|---|---|
+| ingame → jugador-service | `JugadorServiceClient` | `POST /api/v1/players/match-result` | Registrar el resultado de una partida terminada (con su `partidaId`) en las estadísticas |
+| jugador-service → ingame | — | `GET /ingame/v1/partidas/{id}/resultado` | Verificar ese resultado antes de sumarlo (DT-13) |
+| solicitud-service → ingame | — | `POST /ingame/v1/partidas` | Crear la partida al aceptar un desafío |
 
-| Cliente | Destino | Método | URL | Cuándo |
-|---|---|---|---|---|
-| `JugadorServiceClient` | jugador-service :8082 | POST | `/api/v1/players/match-result` | Al pasar `estado = TERMINADA` en `jugarCarta` o `pasar` |
+**Cómo se notifica el resultado (`ResultadoPartidaNotifier`, DT-11):**
+- Se envía **después del commit** de la transacción que deja la partida TERMINADA, así nunca se registra un resultado que no se guardó.
+- Es **idempotente**: jugador-service registra cada `partidaId` una sola vez y un reenvío se ignora.
+- Si falla, la partida queda con `resultadoNotificado = false` y se **reintenta** cuando un participante consulta esa partida o crea una nueva. La marca de notificado se guarda en una transacción propia (`REQUIRES_NEW`), porque se escribe en `afterCommit`.
+- El JWT del jugador viaja solo (`AuthForwardingInterceptor` de gwent-commons), igual que el `X-Correlation-Id`.
 
-**Configuración** (`application.yml`):
+Configuración (`application.yml`):
+
 ```yaml
 gwent:
+  mazos:
+    min-unidades: 22
   services:
     jugador:
       name: jugador-service
@@ -163,45 +192,52 @@ gwent:
       match-result-url: /api/v1/players/match-result
 ```
 
-La llamada es best-effort: si jugador-service falla, la partida ya fue guardada y el error se loguea como `WARN` sin relanzar la excepción.
-
 ---
 
-## Sistema de logs
+## Logs
 
-ingame-service usa SLF4J + Logback con `@Slf4j`. Nivel activo en `application.yml`:
+SLF4J + Logback. Cada línea lleva `[correlationId] [gameId#tag]` (filtros de gwent-commons), así se sigue un pedido por todos los servicios con `scripts\logs.ps1 -Buscar <correlationId>`. Spring Security queda en INFO.
+
+| Clase | Nivel | Contenido |
+|---|---|---|
+| `PartidaService` | INFO | Partida creada, mulligan, carta jugada, pase, resultado de cada ronda (puntos y vidas), partida terminada, abandono |
+| `ResultadoPartidaNotifier` | INFO / WARN | Resultado registrado en jugador-service / falló y queda pendiente para reintentar |
+| `HabilidadService` | INFO | Cada habilidad que se dispara y su efecto |
+| `HabilidadService` | TRACE | Desglose del cálculo de fuerza por fila y por carta, con cada modificador |
+| `LiderService` | INFO | Líder usado y su efecto (cartas afectadas) |
+| `CartaPartidaStateMachine` | DEBUG | Cada transición: `[carta-{id}] '{nombre}': {ORIGEN} → {DESTINO}` |
+
+Para depurar una regla de fuerza, activar el desglose en `application.yml`:
 
 ```yaml
 logging:
   level:
-    com.arimar.gwent.ingameservice.service: DEBUG   # desarrollo
-    # com.arimar.gwent.ingameservice.service: INFO  # producción
+    com.arimar.gwent.ingameservice.service.HabilidadService: TRACE
 ```
 
-### Qué loguea cada clase
-
-| Clase | Nivel | Contenido |
-|---|---|---|
-| `PartidaService` | INFO | Partida creada, mulligan, carta jugada, jugador pasa, resultado de ronda (puntos + vidas restantes), partida terminada |
-| `PartidaService` | WARN | Fallo al actualizar estadísticas en jugador-service |
-| `HabilidadService` | INFO | Habilidad disparada con efecto (ESPIA, MEDICO, MUSTER, DECOY, SCORCH, BERSERKER, MARDROEME) |
-| `HabilidadService` | DEBUG | Clima activo detectado, desglose por fila (héroes/no-héroes/factor), contribución individual de cada carta con todos los modificadores aplicados |
-| `LiderService` | INFO | Líder activado (habilidad + jugador), efecto ejecutado (cartas afectadas, nombres) |
-| `CartaPartidaStateMachine` | DEBUG | Cada transición: `[carta-{id}] '{nombre}': {ORIGEN} → {DESTINO}` |
-
-### Ejemplo de salida DEBUG — cálculo de fuerza
-
 ```
-DEBUG [CAC] 3 unidad(es) | clima=false horn=true liderDoble=true medioClima=false dobleEspias=false
-DEBUG   'Guerrero de la guardia': 4 → 12 (ENLACE×3)
-DEBUG   'Guerrero de la guardia': 4 → 12 (ENLACE×3)
-DEBUG   'Guerrero de la guardia': 4 → 12 (ENLACE×3)
-DEBUG [CAC] héroes=0 no-héroes=36 factor=4 (Horn×2)(Líder×2) → total=144
-DEBUG Fuerza total: CAC=144 + DIST=0 + ASEDIO=0 = 144 [liderActivo=LIDER_DOUBLE_CAC dobleEspias=false]
+TRACE   [CUERPO_A_CUERPO] 3 unidad(es) | clima=false horn=true liderDoble=true medioClima=false dobleEspias=false
+TRACE     'Infante de la muralla': 4 → 12 ENLACE×3
+TRACE     'Infante de la muralla': 4 → 12 ENLACE×3
+TRACE     'Infante de la muralla': 4 → 12 ENLACE×3
+TRACE   [CUERPO_A_CUERPO] héroes=0 no-héroes=36 factor=4 (Horn×2) (Líder×2) → total=144
 ```
 
 ---
 
-## Seed data
+## Datos iniciales
 
-Ejecutar `src/main/resources/seed-data.sql` manualmente en MySQL antes de usar. Incluye ALTER TABLE para todas las columnas nuevas.
+`src/main/resources/seed-data.sql` crea la base `gwent`, **borra y recrea todas las tablas** y carga el catálogo. No hay que correrlo a mano:
+
+- `scripts\start.ps1` lo carga solo si la base está vacía.
+- `scripts\start.ps1 -ReiniciarBase` lo vuelve a cargar borrando todo (usuarios, mazos y partidas), con confirmación.
+
+Los líderes de clima (`LIDER_PICK_FOG/RAIN/FROST`) buscan en el mazo las cartas **por nombre** ("Niebla espesa", "Lluvia acida", "Tormenta de escarcha"): no renombrarlas sin cambiar `LiderService`.
+
+## Tests
+
+```bash
+mvn test        # ~417 tests: JUnit 5 + Mockito, @WebMvcTest y @DataJpaTest con H2 en modo MySQL
+```
+
+Plan y cobertura: [docs/testing/plan-tests-partidas.md](../docs/testing/plan-tests-partidas.md).
