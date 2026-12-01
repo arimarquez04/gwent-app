@@ -1,5 +1,5 @@
 import type { CartaCatalogo, CartaPartida } from "../api/types";
-import { ABREV_FILA, claseFaccion, textoHabilidad } from "../lib/textos";
+import { ABREV_FILA, claseFaccion, NOMBRE_FILA, textoHabilidad } from "../lib/textos";
 
 type CartaVista = CartaCatalogo | CartaPartida;
 
@@ -11,7 +11,7 @@ interface Props {
   objetivo?: boolean;        // resaltada como objetivo elegible
   onClick?: () => void;
   disabled?: boolean;
-  titulo?: string;
+  autoFoco?: boolean;        // recibe el foco al abrir el diálogo que la contiene
 }
 
 const esPartida = (c: CartaVista): c is CartaPartida => "esSlotLateral" in c;
@@ -22,27 +22,55 @@ export function fuerzaVisible(c: CartaVista): number | null {
   return c.fuerza;
 }
 
-export function Carta({ carta, mini, seleccionada, marcada, objetivo, onClick, disabled, titulo }: Props) {
-  const simbolo = carta.tipo === "CLIMA" ? "CLIMA" : carta.tipo === "ESPECIAL" ? "ESP" : carta.tipo === "LIDER" ? "LÍDER" : null;
+const SIMBOLO: Partial<Record<string, string>> = { CLIMA: "Clima", ESPECIAL: "Esp.", LIDER: "Líder" };
+
+/** Etiqueta corta de la habilidad para el frente de la carta: "Espía: va al campo…" → "Espía". */
+function habilidadCorta(h: string): string {
+  const t = textoHabilidad(h);
+  return t.includes(":") ? t.split(":")[0] : "";
+}
+
+export function Carta({ carta, mini, seleccionada, marcada, objetivo, onClick, disabled, autoFoco }: Props) {
+  const simbolo = SIMBOLO[carta.tipo];
   const heroe = carta.esHeroe && carta.tipo !== "LIDER";
   const transformada = esPartida(carta) && carta.transformado;
-  const clases = ["card", claseFaccion(carta.faccion), mini && "mini", heroe && "heroe", seleccionada && "sel", objetivo && "objetivo", marcada && "mul"]
+  const fuerza = fuerzaVisible(carta);
+  const corta = habilidadCorta(carta.habilidad);
+  const clases = ["card", claseFaccion(carta.faccion), mini && "mini", heroe && "heroe", seleccionada && "sel", objetivo && "objetivo", marcada && "marcada"]
     .filter(Boolean).join(" ");
+
+  const descripcion = [
+    carta.nombre,
+    simbolo ? simbolo : `fuerza ${fuerza}`,
+    carta.fila && NOMBRE_FILA[carta.fila],
+    heroe && "héroe",
+    textoHabilidad(carta.habilidad),
+    marcada,
+  ].filter(Boolean).join(", ");
+
   const contenido = (
     <>
-      {simbolo ? <span className="icon-sym">{simbolo}</span>
-        : <span className={`fz ${transformada ? "up" : ""}`}>{fuerzaVisible(carta)}</span>}
+      <span className="card-top">
+        {simbolo ? <span className="card-sym">{simbolo}</span>
+          : <span className={`fz ${transformada ? "up" : ""}`}>{fuerza}</span>}
+        {carta.fila && <span className="tag">{ABREV_FILA[carta.fila]}</span>}
+      </span>
       <span className="nm">{carta.nombre}</span>
       <span className="meta">
-        {carta.fila && <span className="tag">{ABREV_FILA[carta.fila]}</span>}
-        {heroe && <span>Héroe</span>}
+        {heroe && <span className="heroe-tag">Héroe</span>}
+        {corta && <span>{corta}</span>}
       </span>
       {marcada && <span className="mark">{marcada}</span>}
     </>
   );
-  const title = titulo ?? [carta.nombre, textoHabilidad(carta.habilidad)].filter(Boolean).join(" · ");
+
   if (onClick) {
-    return <button type="button" className={clases} onClick={onClick} disabled={disabled} title={title} aria-pressed={seleccionada}>{contenido}</button>;
+    return (
+      <button type="button" className={clases} onClick={onClick} disabled={disabled} title={descripcion}
+        aria-label={descripcion} aria-pressed={seleccionada ?? undefined} data-autofocus={autoFoco || undefined}>
+        {contenido}
+      </button>
+    );
   }
-  return <div className={clases} title={title}>{contenido}</div>;
+  return <div className={clases} title={descripcion}>{contenido}</div>;
 }

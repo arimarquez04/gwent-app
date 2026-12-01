@@ -1,9 +1,14 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { partidasApi, solicitudesApi } from "../api/endpoints";
 import { useAuth } from "../auth/AuthContext";
+import { Avatar } from "./Avatar";
+import { Icono, Marca, type NombreIcono } from "./Icono";
 
-/** Barra superior con las secciones; refresca los indicadores (partida en curso, desafíos) al navegar. */
+/**
+ * Estructura de la app con sesión: barra superior con las secciones (abajo, como barra de pestañas, en pantallas
+ * angostas) y el contenido. Al navegar refresca los indicadores de partida en curso y desafíos recibidos.
+ */
 export function Layout() {
   const { claims, logout } = useAuth();
   const location = useLocation();
@@ -17,32 +22,45 @@ export function Layout() {
     return () => { vivo = false; };
   }, [location.pathname]);
 
-  const secciones: [string, string, ReactNode][] = [
-    ["/partida", "Partida", enCurso ? <span className="dot" title="Partida en curso" /> : null],
-    ["/desafios", "Desafíos", recibidos ? <span className="badge">{recibidos}</span> : null],
-    ["/mazos", "Mazos", null],
-    ["/coleccion", "Colección", null],
-    ["/perfil", "Perfil", null],
+  const secciones: [string, string, NombreIcono, ReactNode][] = [
+    ["/partida", "Partida", "partida", enCurso && <span className="dot"><span className="visually-hidden"> (en curso)</span></span>],
+    ["/desafios", "Desafíos", "desafios", recibidos > 0 && <span className="badge">{recibidos}<span className="visually-hidden"> recibidos</span></span>],
+    ["/mazos", "Mazos", "mazos", null],
+    ["/coleccion", "Colección", "coleccion", null],
+    ["/perfil", "Perfil", "perfil", null],
   ];
+  const usuario = claims?.username ?? "";
 
   return (
     <>
+      <a className="skip" href="#contenido">Saltar al contenido</a>
       <header className="top">
-        <div className="wrap">
-          <div className="brand"><span className="brand-mark" aria-hidden="true" />Mesa de Duelo</div>
+        <div className="wrap top-inner">
+          <Link to="/partida" className="brand"><Marca />Mesa de Duelo</Link>
           <nav className="nav" aria-label="Secciones">
-            {secciones.map(([to, texto, extra]) => (
-              <NavLink key={to} to={to}>{texto}{extra}</NavLink>
-            ))}
+            <ul>
+              {secciones.map(([to, texto, icono, extra]) => (
+                <li key={to}>
+                  <NavLink to={to}>
+                    <span className="nav-icono"><Icono nombre={icono} />{extra}</span>
+                    <span className="nav-texto">{texto}</span>
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
           </nav>
           <div className="user">
-            <span className="avatar">{(claims?.username ?? "?").charAt(0).toUpperCase()}</span>
-            <span className="who-text"><b>{claims?.username}</b> <span className="muted mono">{claims?.gameId}#{claims?.tag}</span></span>
-            <button className="btn small" onClick={logout}>Salir</button>
+            <Link to="/perfil" className="user-link" aria-label={`Tu perfil: ${usuario}`}>
+              <Avatar nombre={usuario} tam="sm" />
+              <span className="who"><b>{usuario}</b><span className="mono muted">{claims?.gameId}#{claims?.tag}</span></span>
+            </Link>
+            <button type="button" className="btn ghost small" onClick={logout}>
+              <Icono nombre="salir" tam={18} /><span className="txt-salir">Salir</span>
+            </button>
           </div>
         </div>
       </header>
-      <main className="wrap"><Outlet /></main>
+      <main id="contenido" tabIndex={-1} className="wrap main"><Outlet /></main>
     </>
   );
 }

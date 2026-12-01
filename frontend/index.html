@@ -3,8 +3,21 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <!-- Aplica el tema elegido en el perfil antes de pintar (sin parpadeo). Ver src/lib/tema.ts -->
+    <script>
+      try {
+        var t = localStorage.getItem("mesa-de-duelo.tema");
+        if (t === "light" || t === "dark") document.querySelector('meta[name="color-scheme"]').content = t;
+      } catch (e) {}
+    </script>
+    <meta name="theme-color" content="#f3f0e9" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#13110f" media="(prefers-color-scheme: dark)" />
+    <meta name="description" content="Mesa de Duelo: armá mazos, desafiá a otros jugadores y jugá partidas de cartas por turnos." />
     <title>Mesa de Duelo</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&display=swap"

@@ -33,30 +33,43 @@ export function useApodos(ids: string[]): Record<string, string> {
   const [apodos, setApodos] = useState<Record<string, string>>(() =>
     Object.fromEntries(ids.filter(id => cacheApodos.has(id)).map(id => [id, cacheApodos.get(id)!])));
   const clave = [...new Set(ids)].sort().join(",");
-  const montado = useRef(true);
 
   useEffect(() => {
-    montado.current = true;
+    let vivo = true;
     const faltan = clave ? clave.split(",").filter(id => !cacheApodos.has(id)) : [];
     Promise.all(faltan.map(id => perfilApi.publico(id)
       .then(p => cacheApodos.set(id, p.apodo))
       .catch(() => cacheApodos.set(id, "Jugador"))))
       .then(() => {
-        if (montado.current && clave) setApodos(Object.fromEntries(clave.split(",").map(id => [id, cacheApodos.get(id) ?? "Jugador"])));
+        if (vivo && clave) setApodos(Object.fromEntries(clave.split(",").map(id => [id, cacheApodos.get(id) ?? "Jugador"])));
       });
-    return () => { montado.current = false; };
+    return () => { vivo = false; };
   }, [clave]);
 
   return apodos;
 }
 
-/** Ejecuta fn cada `ms` mientras `activo` sea true. */
+/**
+ * Ejecuta fn cada `ms` mientras `activo` sea true. Con la pestaña oculta no consulta;
+ * al volver a verla consulta enseguida, así la información no queda vieja.
+ */
 export function useIntervalo(fn: () => void, ms: number, activo: boolean) {
   const ref = useRef(fn);
-  ref.current = fn;
+  useEffect(() => { ref.current = fn; });
   useEffect(() => {
     if (!activo) return;
-    const id = window.setInterval(() => ref.current(), ms);
-    return () => window.clearInterval(id);
+    const visible = () => document.visibilityState === "visible";
+    const id = window.setInterval(() => { if (visible()) ref.current(); }, ms);
+    const alVolver = () => { if (visible()) ref.current(); };
+    document.addEventListener("visibilitychange", alVolver);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", alVolver);
+    };
   }, [ms, activo]);
+}
+
+/** Título de la pestaña por sección, para el historial y los lectores de pantalla. */
+export function useTitulo(titulo: string) {
+  useEffect(() => { document.title = titulo ? `${titulo} · Mesa de Duelo` : "Mesa de Duelo"; }, [titulo]);
 }

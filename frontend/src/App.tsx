@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { useAuth } from "./auth/AuthContext";
 import { Layout } from "./components/Layout";
@@ -7,7 +7,7 @@ import { ColeccionPage } from "./pages/ColeccionPage";
 import { DesafiosPage } from "./pages/DesafiosPage";
 import { MazoEditorPage } from "./pages/MazoEditorPage";
 import { MazosPage } from "./pages/MazosPage";
-import { PartidaPage } from "./pages/PartidaPage";
+import { PartidaPage } from "./pages/partida/PartidaPage";
 import { PerfilPage } from "./pages/PerfilPage";
 
 /** Sin sesión, manda al login y recuerda a dónde se quería ir. */
@@ -18,10 +18,14 @@ function Protegida({ children }: { children: ReactNode }) {
   return children;
 }
 
-/** Con sesión, el login y el registro no tienen sentido. */
+/**
+ * Con sesión, el login y el registro no tienen sentido. Solo redirige si ya había sesión al entrar:
+ * si la sesión empieza en la página, la página decide a dónde ir (el registro va a la colección).
+ */
 function SoloSinSesion({ children }: { children: ReactNode }) {
   const { claims } = useAuth();
-  return claims ? <Navigate to="/partida" replace /> : children;
+  const [yaHabiaSesion] = useState(() => !!claims);
+  return yaHabiaSesion ? <Navigate to="/partida" replace /> : children;
 }
 
 export function App() {

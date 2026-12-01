@@ -49,8 +49,15 @@ Servir `dist/` desde el mismo origen que el BFF (por ejemplo, detrás del mismo 
 src/
   api/          http.ts (fetch + errores), endpoints.ts (un objeto por recurso), types.ts (espejo de los DTOs del BFF)
   auth/         AuthContext: token, claims del JWT, login/registro/logout
-  components/   Layout, Carta, Campo, Toast
-  lib/          hooks (carga, apodos, intervalo) y textos (facciones, filas, habilidades)
-  pages/        una página por sección
-  styles.css    tokens de color (claro/oscuro) y estilos
+  components/   Layout, Carta, Campo (+ CampoPassword), Dialogo (+ Confirmar), Toast, Estados (carga/vacío/error), Avatar, Icono
+  lib/          hooks (carga, apodos, intervalo, título), textos (facciones, filas, habilidades), tema (claro/oscuro/sistema)
+  pages/        una página por sección; partida/ separa la mesa (PartidaPage), sus piezas y las reglas de UI
+  styles.css    design system: tokens con light-dark(), escala de espaciado/tipografía, componentes y la mesa
 ```
+
+## Diseño
+
+- **Tema:** sigue al sistema; en Perfil → Apariencia se puede fijar claro u oscuro (se guarda en este navegador). Los colores son tokens con `light-dark()` en `:root`; el tema se aplica con `<meta name="color-scheme">` (un script en `index.html` lo pone antes de pintar).
+- **Diálogos:** `<dialog>` nativo con `showModal()` (foco, Esc y página inerte los da el navegador). Confirmaciones destructivas: componente `Confirmar`, con el foco en Cancelar.
+- **Navegación:** en pantallas de menos de 760 px el mismo `<nav>` pasa a barra de pestañas fija abajo.
+- **Polling:** con la pestaña oculta la partida no consulta al servidor; al volver consulta enseguida.
