@@ -83,6 +83,22 @@ Las tools usan el lenguaje del juego, no el de los endpoints. Cada respuesta es 
 
 **Total estimado:** 6 a 7 días de trabajo.
 
+### Resultado de la fase 6 (2026-12-01): Claude contra el bot
+
+Una sesión de Claude Code en modo no interactivo (`claude -p`), con el MCP registrado y los permisos de D4, recibió solo el prompt `jugar_partida(equilibrado)`. El rival fue un bot con `scripts/cliente-mcp.mjs`.
+
+| Medida | Resultado |
+|---|---|
+| Resultado | Claude ganó 2-0 (26-22 y 9-8), sin perder vidas y con 7 cartas de sobra |
+| Llamadas a tools | 32 (10 `jugar_carta`, 11 `esperar_turno`, 1 `usar_lider`, 2 `pasar_ronda`, 1 mulligan; el resto, encontrar y aceptar el desafío) |
+| Errores de parámetros | 0: usó siempre los parámetros de "Qué podés hacer" |
+| Llamadas por jugada | 2 (`esperar_turno` y la acción); 1 cuando el rival ya pasó |
+| Duración y costo | 88 s, USD 1,19 |
+
+Juego razonado en cada jugada: el espía para robar cartas, el clima contra la fila fuerte del rival, el señuelo para recuperar el espía que le dejó el rival y jugarlo como propio, el héroe guardado para que no lo afecte la quema y el pase con ventaja de cartas.
+
+Encontró un bug de presentación: un señuelo jugado aparecía como "Señuelo null" en el tablero, porque es una especial sin fuerza. Corregido en `Formato.enCampo`, con su test.
+
 ## 5. Riesgos y huecos conocidos
 
 | Riesgo | Impacto | Mitigación |

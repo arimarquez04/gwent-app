@@ -266,7 +266,9 @@ public final class Formato {
     /** Carta en el campo: nombre, fuerza base e id (el id sirve como objetivo del señuelo). */
     private static String enCampo(CartaPartida c) {
         Integer fuerza = c.transformado() && c.fuerzaTransformada() != null ? c.fuerzaTransformada() : c.fuerza();
-        return c.nombre() + " " + fuerza + (c.esHeroe() ? " héroe" : "") + (c.transformado() ? " transformado" : "") + " [id " + c.id() + "]";
+        // Un señuelo jugado queda en la fila de la unidad que devolvió, y no tiene fuerza: sin número (antes decía "null").
+        String valor = fuerza != null ? " " + fuerza : " (sin fuerza)";
+        return c.nombre() + valor + (c.esHeroe() ? " héroe" : "") + (c.transformado() ? " transformado" : "") + " [id " + c.id() + "]";
     }
 
     /** Carta de la mano: [id 812] Nombre — unidad ágil, fuerza 5. Habilidad. */

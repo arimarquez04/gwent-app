@@ -79,3 +79,6 @@ desktop.ini
 **/application-local.yaml
 **/application-dev.yml
 **/application-dev.yaml
+
+# Configuración personal de Claude Code (permisos locales): no se commitea
+.claude/settings.local.json

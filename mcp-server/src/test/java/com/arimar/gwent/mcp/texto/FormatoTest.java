@@ -156,6 +156,17 @@ class FormatoTest {
         }
 
         @Test
+        @DisplayName("un señuelo jugado (sin fuerza) no se muestra como 'null' (lo encontró Claude jugando)")
+        void senueloEnElCampo() {
+            CartaPartida senuelo = cp(830, "Señuelo", "ESPECIAL", null, null, "DECOY", false);
+            JugadorPartida yo = jugador(YO, List.of(), tablero(List.of(escudero, senuelo), 5, null), false, true);
+            JugadorPartida rival = jugador(RIVAL, null, tablero(List.of(), 0, null), false, true);
+
+            assertThat(Formato.partida(partida("EN_CURSO", false, yo, rival), "Ari#0420", "Bea"))
+                    .contains("Señuelo (sin fuerza) [id 830]").doesNotContain("null");
+        }
+
+        @Test
         void laManoDelRivalNoSeMuestra() {
             JugadorPartida yo = jugador(YO, List.of(batidor), tablero(List.of(), 0, null), false, true);
             JugadorPartida rival = jugador(RIVAL, null, tablero(List.of(), 0, null), false, true);
