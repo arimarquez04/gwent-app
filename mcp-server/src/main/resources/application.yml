@@ -18,6 +18,19 @@ spring:
           Servidor de Gwent MS, un juego de cartas por turnos (tres filas, dos vidas, una mano para toda la partida).
           Cada instancia juega con una sola cuenta, configurada por el usuario. Usá "ping" para comprobar la conexión.
 
+  http:
+    client:
+      # Pedidos al BFF: si no conecta en 5 s, la app está caída; 30 s alcanza para cualquier operación del juego
+      connect-timeout: 5s
+      read-timeout: 30s
+
+# Cuenta con la que juega esta instancia: se declara al registrar el servidor en Claude Code
+#   claude mcp add gwent -e GWENT_IDENTIFIER=... -e GWENT_PASSWORD=... -- java -jar gwent-mcp.jar
+gwent:
+  bff-url: ${GWENT_BFF_URL:http://localhost:8080}
+  identifier: ${GWENT_IDENTIFIER:}
+  password: ${GWENT_PASSWORD:}
+
 logging:
   # stdout es del protocolo MCP: logback-spring.xml solo escribe a este archivo, nunca a la consola
   file:
