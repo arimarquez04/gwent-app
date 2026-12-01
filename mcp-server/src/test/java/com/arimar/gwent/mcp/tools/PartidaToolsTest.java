@@ -5,6 +5,7 @@ import com.arimar.gwent.mcp.bff.BffClient;
 import com.arimar.gwent.mcp.bff.BffFixtures;
 import com.arimar.gwent.mcp.bff.SesionJugador;
 import com.arimar.gwent.mcp.bff.dto.Dto.Partida;
+import com.arimar.gwent.mcp.bff.dto.Dto.Solicitud;
 import com.arimar.gwent.mcp.juego.Mesa;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import org.junit.jupiter.api.DisplayName;
@@ -15,6 +16,7 @@ import org.springframework.http.MediaType;
 
 import java.time.Clock;
 import java.time.Duration;
+import java.util.List;
 
 import static com.arimar.gwent.mcp.bff.BffFixtures.URL;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -42,7 +44,7 @@ class PartidaToolsTest {
         tools = new PartidaTools(cliente, sesion, apodos, Duration.ZERO);
     }
 
-    private static String json(Partida p) {
+    private static String json(Object p) {
         try {
             return "{\"data\":" + BffFixtures.JSON.writeValueAsString(p) + "}";
         } catch (JsonProcessingException e) {
@@ -108,6 +110,7 @@ class PartidaToolsTest {
         bff.server().expect(requestTo(URL + "/api/v1/partidas/activa")).andRespond(withSuccess(json(enCurso), MediaType.APPLICATION_JSON));
         loginDeLaMesa();
         bff.server().expect(requestTo(URL + "/api/v1/partidas/activa")).andRespond(withStatus(HttpStatus.NOT_FOUND));
+        bff.server().expect(requestTo(URL + "/api/v1/solicitudes/enviadas")).andRespond(withSuccess(json(List.of()), MediaType.APPLICATION_JSON));
         bff.server().expect(requestTo(URL + "/api/v1/partidas/7")).andRespond(withSuccess(json(terminada), MediaType.APPLICATION_JSON));
         bff.server().expect(requestTo(URL + "/api/v1/partidas/activa")).andRespond(withStatus(HttpStatus.NOT_FOUND));
         bff.server().expect(requestTo(URL + "/api/v1/partidas/7")).andRespond(withSuccess(json(terminada), MediaType.APPLICATION_JSON));
@@ -118,6 +121,37 @@ class PartidaToolsTest {
                 .hasMessageContaining("La partida 7 ya terminó");
 
         assertThat(despues).startsWith("Partida 7 — ronda 1 — TERMINADA");
+        bff.server().verify();
+    }
+
+    private static Solicitud enviado() {
+        return new Solicitud(20, Mesa.YO, Mesa.RIVAL, 18, null, "PENDIENTE", null, "2026-12-01T00:00:00");
+    }
+
+    @Test
+    @DisplayName("esperar_turno con un desafío enviado pendiente: espera a que lo acepten y devuelve la mesa")
+    void esperaQueAceptenElDesafio() {
+        Partida mia = Mesa.nueva().mulliganPendiente().mano(Mesa.unidad(501, "Escudero", "CUERPO_A_CUERPO")).partida();
+        bff.server().expect(requestTo(URL + "/api/v1/partidas/activa")).andRespond(withStatus(HttpStatus.NOT_FOUND));
+        bff.server().expect(requestTo(URL + "/api/v1/solicitudes/enviadas")).andRespond(withSuccess(json(List.of(enviado())), MediaType.APPLICATION_JSON));
+        bff.server().expect(requestTo(URL + "/api/v1/partidas/activa")).andRespond(withStatus(HttpStatus.NOT_FOUND));
+        bff.server().expect(requestTo(URL + "/api/v1/solicitudes/enviadas")).andRespond(withSuccess(json(List.of(enviado())), MediaType.APPLICATION_JSON));
+        bff.server().expect(requestTo(URL + "/api/v1/partidas/activa")).andRespond(withSuccess(json(mia), MediaType.APPLICATION_JSON));
+        loginDeLaMesa();
+
+        assertThat(tools.esperarTurno(10)).contains("MULLIGAN: podés cambiar hasta 2 cartas");
+        bff.server().verify();
+    }
+
+    @Test
+    @DisplayName("esperar_turno: si rechazan o cancelan el desafío mientras espera, lo dice")
+    void desafioRechazadoMientrasEsperaba() {
+        bff.server().expect(requestTo(URL + "/api/v1/partidas/activa")).andRespond(withStatus(HttpStatus.NOT_FOUND));
+        bff.server().expect(requestTo(URL + "/api/v1/solicitudes/enviadas")).andRespond(withSuccess(json(List.of(enviado())), MediaType.APPLICATION_JSON));
+        bff.server().expect(requestTo(URL + "/api/v1/partidas/activa")).andRespond(withStatus(HttpStatus.NOT_FOUND));
+        bff.server().expect(requestTo(URL + "/api/v1/solicitudes/enviadas")).andRespond(withSuccess(json(List.of()), MediaType.APPLICATION_JSON));
+
+        assertThat(tools.esperarTurno(10)).contains("ya no está pendiente");
         bff.server().verify();
     }
 

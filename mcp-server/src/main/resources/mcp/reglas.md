@@ -22,7 +22,7 @@ Cada jugador tiene tres filas: **cuerpo a cuerpo**, **distancia** y **asedio**. 
 
 ## Clima
 
-Afecta a **los dos jugadores** en esa fila: las unidades no héroe valen 1 mientras dure.
+Afecta a **los dos jugadores** en esa fila: cada unidad no héroe vale **1** mientras dure, y **ningún otro efecto la mejora**: ni el vínculo, ni la moral, ni el cuerno, ni un líder que duplica esa fila (cuatro unidades de reunión bajo clima suman 4, aunque el líder duplique la fila). Los héroes conservan su fuerza. Excepción: con el líder que hace que el clima te afecte a la mitad, tus unidades valen la mitad de su fuerza (redondeando para arriba) en vez de 1.
 
 | Carta | Fila |
 |---|---|

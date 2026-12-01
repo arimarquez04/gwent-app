@@ -99,6 +99,22 @@ Juego razonado en cada jugada: el espía para robar cartas, el clima contra la f
 
 Encontró un bug de presentación: un señuelo jugado aparecía como "Señuelo null" en el tablero, porque es una especial sin fuerza. Corregido en `Formato.enCampo`, con su test.
 
+### Resultado de la fase 6 (2026-12-01): Claude contra Claude
+
+Dos sesiones de `claude -p`, cada una con su configuración MCP (`--mcp-config`): A (`jugar_partida(conservador)`) aceptó el desafío; B (`jugar_partida(agresivo)`) lo envió.
+
+| Medida | A (conservador) | B (agresivo) |
+|---|---|---|
+| Resultado | **Ganó 2-1** (10-32, 46-41, 38-24) | Perdió |
+| Llamadas / errores | 43 / 0 | 55 / 0 |
+| Duración y costo | 3 min, USD 1,50 | 3 min 15 s, USD 1,68 |
+
+Los estilos se notaron: A cedió la ronda 1 barato para llegar a la 2 con más cartas, y en la 3 dejó el cuerno para el final; B ganó la ronda 1 con su líder y la reunión de lobos, y en su análisis final reconoció que en la ronda 2 gastó de más.
+
+Hallazgos, corregidos:
+- `esperar_turno` respondía "no tenés partida" al instante mientras el rival no aceptaba: B la llamó 10 veces seguidas. Ahora, con un desafío enviado pendiente, espera a que lo acepten (y avisa si lo rechazan o cancelan).
+- A dudó si el clima anulaba el doble de su líder: es así por diseño (bajo clima, ningún efecto mejora a una unidad no héroe), pero `gwent://reglas` no lo decía. Agregado.
+
 ## 5. Riesgos y huecos conocidos
 
 | Riesgo | Impacto | Mitigación |

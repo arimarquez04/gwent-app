@@ -7,6 +7,7 @@ import com.arimar.gwent.mcp.bff.SesionJugador;
 import com.arimar.gwent.mcp.bff.dto.Dto.JugarCarta;
 import com.arimar.gwent.mcp.bff.dto.Dto.Mulligan;
 import com.arimar.gwent.mcp.bff.dto.Dto.Partida;
+import com.arimar.gwent.mcp.bff.dto.Dto.Solicitud;
 import com.arimar.gwent.mcp.bff.dto.Dto.UsarLider;
 import com.arimar.gwent.mcp.juego.JugadasValidas;
 import com.arimar.gwent.mcp.texto.Formato;
@@ -69,15 +70,35 @@ public class PartidaTools {
 
     @McpTool(name = "esperar_turno",
             description = "Espera a que te toque jugar (o a que termine la partida) y devuelve la mesa. Usala en vez de llamar "
-                    + "ver_partida una y otra vez mientras juega el rival. Si se cumple el tiempo y todavía no te toca, lo dice: "
-                    + "volvé a llamarla.",
+                    + "ver_partida una y otra vez mientras juega el rival. Si enviaste un desafío y todavía no hay partida, "
+                    + "espera a que lo acepten. Si se cumple el tiempo y todavía no te toca, lo dice: volvé a llamarla.",
             annotations = @McpTool.McpAnnotations(title = "Esperar turno", readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false))
     public String esperarTurno(
             @McpToolParam(description = "Segundos máximos de espera (5 a 120, por defecto 50).", required = false) Integer segundos) {
         long limite = System.nanoTime() + Duration.ofSeconds(segundos == null ? ESPERA_POR_DEFECTO : Math.max(5, Math.min(ESPERA_MAXIMA, segundos))).toNanos();
         return Trazabilidad.ejecutar("esperar_turno", () -> {
-            Partida p = activaOUltima();
-            if (p == null) return sinPartida();
+            Partida p = activa();
+            if (p == null) {
+                // Sin partida en curso: si hay un desafío enviado pendiente, se espera a que lo acepten (antes respondía
+                // "no tenés partida" al instante y Claude la llamaba una y otra vez). Tiene prioridad sobre mostrar la
+                // última partida terminada de la sesión.
+                List<Solicitud> enviados = enviadosPendientes();
+                if (enviados.isEmpty()) {
+                    Partida ultima = ultimaVista();
+                    return ultima == null ? sinPartida() : mesa(ultima);
+                }
+                while (p == null) {
+                    if (System.nanoTime() >= limite) {
+                        return "Todavía no aceptaron tu desafío a " + apodos.de(enviados.get(0).jugadorOponenteId())
+                                + " [id " + enviados.get(0).id() + "]. Volvé a llamar esperar_turno para seguir esperando.";
+                    }
+                    dormir();
+                    p = activa();
+                    if (p == null && enviadosPendientes().isEmpty()) {
+                        return "Tu desafío ya no está pendiente: lo rechazaron o se canceló (mirá ver_desafios).";
+                    }
+                }
+            }
             // Desde acá se consulta por id: si la partida termina mientras se espera, /activa ya no la devolvería.
             while (!JugadasValidas.leToca(p) && System.nanoTime() < limite) {
                 dormir();
@@ -177,13 +198,31 @@ public class PartidaTools {
      * rival); null si no hay ninguna.
      */
     private Partida activaOUltima() {
+        Partida p = activa();
+        return p != null ? p : ultimaVista();
+    }
+
+    /** La partida en curso, o null si no hay (404). */
+    private Partida activa() {
         try {
             return bff.get("/api/v1/partidas/activa", PARTIDA);
         } catch (BffException e) {
             if (e.status() != 404) throw e;
+            return null;
         }
+    }
+
+    /** La última partida que se mostró en esta sesión, o null. */
+    private Partida ultimaVista() {
         Long ultima = ultimaPartidaId;
         return ultima == null ? null : bff.get("/api/v1/partidas/" + ultima, PARTIDA);
+    }
+
+    /** Desafíos enviados por el jugador que siguen pendientes. */
+    private List<Solicitud> enviadosPendientes() {
+        return bff.get("/api/v1/solicitudes/enviadas", new ParameterizedTypeReference<List<Solicitud>>() { }).stream()
+                .filter(s -> "PENDIENTE".equals(s.estado()))
+                .toList();
     }
 
     private String mesa(Partida p) {

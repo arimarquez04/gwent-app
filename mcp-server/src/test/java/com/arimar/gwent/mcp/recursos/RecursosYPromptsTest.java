@@ -17,7 +17,9 @@ class RecursosYPromptsTest {
         assertThat(recursos.reglas())
                 .startsWith("# Reglas de Gwent MS")
                 .contains("roba 10 cartas", "cambiar hasta 2", "En un empate pierden una vida los dos",
-                        "Después de la ronda 1 cada jugador roba 2 cartas; después de la 2, roba 1");
+                        "Después de la ronda 1 cada jugador roba 2 cartas; después de la 2, roba 1",
+                        // Bajo clima no se duplica nada (HabilidadService.calcularFila): Claude lo dudó jugando
+                        "ningún otro efecto la mejora", "ni un líder que duplica esa fila");
     }
 
     @Test
