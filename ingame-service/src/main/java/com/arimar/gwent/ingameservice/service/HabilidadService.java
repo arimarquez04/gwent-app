@@ -127,7 +127,7 @@ public class HabilidadService {
                 decoy.getPartida().getId(), objetivo.getCartaCatalogo().getNombre(), filaObjetivo);
     }
 
-    /** CLIMA_LIMPIO (Buen clima): removes all active weather cards from field, including itself. */
+    /** CLIMA_LIMPIO (Cielo despejado): removes all active weather cards from field, including itself. */
     private void procesarBuenClima(CartaPartida buenClima, Partida partida) {
         List<CartaPartida> aDescartar = partida.getCartas().stream()
                 .filter(cp -> cp.getZona() == ZonaCarta.CAMPO

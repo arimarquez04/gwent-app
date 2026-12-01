@@ -432,7 +432,7 @@ sequenceDiagram
 
 ## 12. Crear partida
 
-**Acción:** Se crea una partida entre dos jugadores con mazos activos. Se reparten 10 cartas aleatorias a cada uno. Si algún jugador tiene el líder `LIDER_CANCEL_LEADER` (Emhyr: El Blanco Llama), ambos líderes quedan bloqueados permanentemente al instante.
+**Acción:** Se crea una partida entre dos jugadores con mazos activos. Se reparten 10 cartas aleatorias a cada uno. Si algún jugador tiene el líder `LIDER_CANCEL_LEADER` (Severo, Mano de Hierro), ambos líderes quedan bloqueados permanentemente al instante.
 
 > En el flujo normal este endpoint lo invoca **solicitud-service** al aceptar un desafío (ver secciones 23-25). Los tres campos del body los provee solicitud-service con los datos de ambos jugadores.
 

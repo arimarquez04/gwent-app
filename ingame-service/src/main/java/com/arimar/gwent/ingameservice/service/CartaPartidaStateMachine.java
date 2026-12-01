@@ -16,12 +16,12 @@ import java.util.Map;
  *   MAZO        → MANO        (deal / draw between rounds / mulligan draw)
  *   MANO        → MAZO        (mulligan return)
  *   MANO        → CAMPO       (play card — requires FilaCarta)
- *   MANO        → CEMENTERIO  (instant-use specials like Buen clima that clear after triggering)
+ *   MANO        → CEMENTERIO  (instant-use specials like Cielo despejado that clear after triggering)
  *   CAMPO       → CEMENTERIO  (round resolution — clears filaEnCampo)
  *   CAMPO       → MANO        (DECOY ability — target unit returns to hand)
  *   CEMENTERIO  → CAMPO       (MEDICO ability — revive non-hero unit to field)
  *   CEMENTERIO  → MANO        (leader: steal/restore from graveyard to hand)
- *   CEMENTERIO  → MAZO        (leader: Crach an Craite shuffles graveyards back)
+ *   CEMENTERIO  → MAZO        (leader: Sigrun, Llamadora de Muertos, shuffles graveyards back)
  */
 @Slf4j
 @Component
@@ -88,7 +88,7 @@ public class CartaPartidaStateMachine {
 
     /**
      * MANO → CEMENTERIO. For instant-use cards that trigger and leave no field presence.
-     * Also used by Eredin Rompenieblas leader: discard cards from hand.
+     * Also used by Morvath, Rompebrumas leader: discard cards from hand.
      */
     public void usarInstantaneo(CartaPartida carta) {
         transicionar(carta, ZonaCarta.CEMENTERIO);
@@ -103,7 +103,7 @@ public class CartaPartidaStateMachine {
     }
 
     /**
-     * CEMENTERIO → MAZO. Leader ability: Crach an Craite shuffles graveyards back to decks.
+     * CEMENTERIO → MAZO. Leader ability: Sigrun, Llamadora de Muertos, shuffles graveyards back to decks.
      */
     public void devolverCementerioAlMazo(CartaPartida carta) {
         transicionar(carta, ZonaCarta.MAZO);

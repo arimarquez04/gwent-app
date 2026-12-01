@@ -64,7 +64,7 @@ public class LiderService {
 
     // ==================== LEADER ABILITY IMPLEMENTATIONS ====================
 
-    /** LIDER_CLEAR_WEATHER: removes all CLIMA cards from the field (like Buen clima). */
+    /** LIDER_CLEAR_WEATHER: removes all CLIMA cards from the field (like Cielo despejado). */
     private void procesarClearWeather(Partida partida) {
         List<CartaPartida> climas = partida.getCartas().stream()
                 .filter(cp -> cp.getZona() == ZonaCarta.CAMPO

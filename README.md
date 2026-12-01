@@ -1,8 +1,31 @@
 ﻿# Ms-Gwent
 
-Backend para una aplicación de simulación del juego **Gwent (The Witcher 3)**, basado en **microservicios con Spring Boot** y un **BFF (Backend for Frontend)** como único punto de entrada.
+Juego de cartas por turnos inspirado en Gwent, con **microservicios con Spring Boot** y un **BFF (Backend for Frontend)** como único punto de entrada. El catálogo de cartas es propio (`ingame-service/src/main/resources/seed-data.sql`).
 
-> **Estado del proyecto:** En desarrollo activo. auth-service, jugador-service, ingame-service, ranking-service, solicitud-service y bff-service son funcionales.
+> **Estado del proyecto:** En desarrollo activo. Los seis microservicios son funcionales, hay un frontend web (React + Vite) y un servidor MCP para que Claude juegue.
+
+## Cómo levantar todo (Windows)
+
+Requisitos: Java 21, Maven, Node 20+ y MySQL 8 (servicio `MySQL80`, usuario `root` / `admin`), y [gwent-commons](https://github.com/arimarquez04/gwent-commons) instalado en Maven local (`mvn clean install`).
+
+| Acción | Comando | Acceso directo (`scripts\create-shortcuts.ps1`) |
+|---|---|---|
+| Levantar MySQL, los seis servicios y el frontend | `scripts\start.ps1` (crea la base si está vacía y recompila lo que cambió) | **Gwent MS** |
+| Cerrar lo que levantó `start.ps1` | `scripts\stop.ps1` | **Gwent MS - Cerrar** |
+| Ver los logs de todos los servicios en vivo | `scripts\logs.ps1` (filtros `-Servicio`, `-Nivel`, `-Buscar <correlationId>`) | **Gwent MS - Logs** |
+| Reiniciar la base con el catálogo (borra todo) | `scripts\start.ps1 -ReiniciarBase` | |
+
+La aplicación queda en http://localhost:5173. Logs en `%LOCALAPPDATA%\GwentMS\logs`.
+
+## Componentes del repositorio
+
+| Carpeta | Qué es | Documentación |
+|---|---|---|
+| `*-service/` | Los seis microservicios (tabla de abajo) | este README, `docs/` |
+| `frontend/` | Cliente web: React + Vite + TypeScript, solo habla con el BFF | [frontend/README.md](frontend/README.md) |
+| `mcp-server/` | Servidor MCP (Java, stdio) para que una sesión de Claude use la aplicación como un jugador | [mcp-server/README.md](mcp-server/README.md) |
+| `scripts/` | Arranque, cierre, logs en vivo y accesos directos | este README |
+| `docs/` | Visión general, procesos, deuda técnica, plan de tests y plan del MCP | [docs/00-vision-general.md](docs/00-vision-general.md) |
 
 ---
 
@@ -30,7 +53,8 @@ Backend para una aplicación de simulación del juego **Gwent (The Witcher 3)**,
 
 ```mermaid
 flowchart LR
-  FE[Frontend / Client]
+  FE[Frontend web\nReact :5173]
+  CL[Claude\nvía mcp-server]
 
   subgraph pub [Público :8080]
     BFF[BFF Service]
@@ -47,6 +71,7 @@ flowchart LR
   DB[(MySQL\ngwent)]
 
   FE -->|REST /api/**| BFF
+  CL -->|REST /api/**| BFF
   BFF --> AS
   BFF --> JS
   BFF --> IS
@@ -526,7 +551,7 @@ Ambos:     POST /api/v1/partidas/{partidaId}/mulligan
 
 Lógica de partidas implementada en `ingame-service`. Dos jugadores se enfrentan con mazos activos en formato **best-of-3** rondas. Cada jugador empieza con **2 vidas** y pierde 1 al perder o empatar una ronda.
 
-> **Alcance actual:** Cartas `UNIDAD`, `CLIMA` y `ESPECIAL` son jugables. Habilidades activas: ESPIA, MEDICO, MUSTER, DECOY, CLIMA_LIMPIO, SCORCH, SCORCH_FILA, BERSERKER, MARDROEME. Habilidades pasivas: ENLACE_APRETADO, VINCULO_ESTRECHO, REFUERZO_MORAL, CUERNO_DEL_COMANDANTE. Clima: Tormenta de escarcha, Lluvia ácida, Niebla espesa, Tormenta de Skellige (doble fila). Habilidades de líder: 18 implementadas (ver [AbilityRules.md](AbilityRules.md#habilidades-de-líder)). Los héroes son inmunes a clima, Horn, MORAL y Scorch.
+> **Alcance actual:** Cartas `UNIDAD`, `CLIMA` y `ESPECIAL` son jugables. Habilidades activas: ESPIA, MEDICO, MUSTER, DECOY, CLIMA_LIMPIO, SCORCH, SCORCH_FILA, BERSERKER, MARDROEME. Habilidades pasivas: ENLACE_APRETADO, VINCULO_ESTRECHO, REFUERZO_MORAL, CUERNO_DEL_COMANDANTE. Clima: Tormenta de escarcha, Lluvia ácida, Niebla espesa, Tempestad oceánica (doble fila). Habilidades de líder: 18 implementadas (ver [AbilityRules.md](AbilityRules.md#habilidades-de-líder)). Los héroes son inmunes a clima, Horn, MORAL y Scorch.
 
 ### Endpoints públicos BFF (`/api/v1/partidas`)
 
@@ -660,7 +685,7 @@ Cada jugador ve su propia mano pero **no** la del oponente (solo el count). Tabl
 | `paso` | boolean | Si ya pasó en la ronda actual |
 | `lider` | CartaCatalogoDTO (nullable) | Líder asignado al mazo |
 | `liderUsado` | boolean | Si la habilidad de líder ya fue activada |
-| `cartasReveladas` | List\<CartaPartidaDTO\> (nullable) | Solo visible en `oponente` cuando Emhyr Emperador (LIDER_REVEAL_HAND) reveló cartas |
+| `cartasReveladas` | List\<CartaPartidaDTO\> (nullable) | Solo visible en `oponente` cuando Severo, Emperador del Sol (LIDER_REVEAL_HAND) reveló cartas |
 
 ### Entidades de la partida
 
@@ -754,13 +779,13 @@ logging:
 ### Muestra de log con DEBUG activo
 
 ```
-INFO  [P-5] uuid jugó 'Clan Dimun Pirate' [tipo=UNIDAD, hab=SCORCH, fila=ASEDIO]
+INFO  [P-5] uuid jugó 'Brulote del clan' [tipo=UNIDAD, hab=SCORCH, fila=ASEDIO]
 INFO  [P-5] SCORCH global: total ambos campos=24 → activa
 INFO  [P-5] SCORCH: destruye 2 carta(s) con fuerza efectiva 8 → [Ballestero, Arquero]
 DEBUG   [ASEDIO] 3 unidad(es) | clima=false horn=true liderDoble=false ...
 DEBUG     'Unidad A': 5 → 5
 DEBUG     'Unidad B': 5 → 7 (+MORAL+2)
-DEBUG     'Clan Dimun Pirate': 8 → 8
+DEBUG     'Brulote del clan': 8 → 8
 DEBUG   [ASEDIO] héroes=0 no-héroes=18 factor=2 (Horn×2) → total=36
 INFO  [P-5] === Ronda 2 === J1=36 pts vs J2=12 pts → J1 gana [liderJ1=LIDER_DOUBLE_CAC usadoJ1=true ...]
 INFO  [P-5] J2 pierde 1 vida → vidasJ1=2 vidasJ2=0

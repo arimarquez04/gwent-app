@@ -44,7 +44,7 @@ Este documento describe los procesos de **registro de cuenta nueva** y **login**
 
 | Término | Definición |
 |---|---|
-| `gameId` | Nombre de jugador en el juego (ej: `Geralt`). Debe tener entre 3 y 15 caracteres alfanuméricos. |
+| `gameId` | Nombre de jugador en el juego (ej: `Duelista`). Debe tener entre 3 y 15 caracteres alfanuméricos. |
 | `tag` | Identificador numérico de 4 dígitos que diferencia jugadores con igual `gameId` (ej: `1234`). La combinación `gameId#tag` debe ser única. |
 | `identifier` | Campo del login que acepta cualquiera de: email, `gameId#tag` o `username`. |
 | JWT (*JSON Web Token*) | Token firmado RS256 que acredita la identidad del usuario en todas las llamadas subsiguientes. |
@@ -62,10 +62,10 @@ Este documento describe los procesos de **registro de cuenta nueva** y **login**
 
 ```json
 {
-  "username": "GeraltDeRivia",
+  "username": "DuelistaDelNorte",
   "password": "contraseña123",
-  "email": "geralt@kaer-morhen.com",
-  "gameId": "Geralt",
+  "email": "duelista@ejemplo.com",
+  "gameId": "Duelista",
   "tag": "1234"
 }
 ```
@@ -107,7 +107,7 @@ Fuente: `gwent-contracts/RegisterRequest.java` [commons].
 
 ```json
 {
-  "identifier": "Geralt#1234",
+  "identifier": "Duelista#1234",
   "password": "contraseña123"
 }
 ```
@@ -116,9 +116,9 @@ El campo `identifier` acepta tres formatos (la lógica de detección está en `A
 
 | Formato | Ejemplo | Detección |
 |---|---|---|
-| Email | `geralt@kaer-morhen.com` | Contiene `@` |
-| `gameId#tag` | `Geralt#1234` | Contiene `#` |
-| Username | `GeraltDeRivia` | Ninguno de los anteriores |
+| Email | `duelista@ejemplo.com` | Contiene `@` |
+| `gameId#tag` | `Duelista#1234` | Contiene `#` |
+| Username | `DuelistaDelNorte` | Ninguno de los anteriores |
 
 **Reglas de validación** (sobre `LoginRequest` [commons]):
 

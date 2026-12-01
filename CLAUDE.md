@@ -34,6 +34,8 @@ Services must be started independently; there is no root aggregator POM.
 
 **Frontend** (`frontend/`, React + Vite + TypeScript): `npm install`, then `npm run dev` (port 5173, proxies `/api` to the BFF on 8080) or `npm run build`. It only talks to the BFF; TS mirrors of the BFF DTOs live in `frontend/src/api/types.ts` — update them when a BFF DTO changes. See `frontend/README.md`.
 
+**MCP server** (`mcp-server/`, Spring Boot 3.5 + Spring AI 1.1.x, stdio transport): lets a Claude session play through the BFF with one account per instance (`GWENT_IDENTIFIER` / `GWENT_PASSWORD`). `mvn clean package` builds `target/gwent-mcp.jar`; Claude Code runs a copy from `%LOCALAPPDATA%\GwentMS\mcp\` (registered with `claude mcp add --scope local gwent ...`). Its Java DTOs (`bff/dto/Dto.java`) and the move rules in `juego/JugadasValidas.java` mirror the BFF DTOs and `frontend/src/pages/partida/` — update them together. stdout belongs to the protocol: never log to the console there. See `mcp-server/README.md` and `docs/plan-mcp-server.md`.
+
 ## Architecture
 
 Spring Boot 3.x microservices (Java 21) with a BFF pattern. All public traffic enters through `bff-service` on port 8080. Internal services communicate over plain HTTP REST using Spring's `RestClient`.

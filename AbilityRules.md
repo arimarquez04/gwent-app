@@ -2,6 +2,8 @@
 
 Este documento especifica el orden de evaluación y la precedencia de los efectos de habilidades durante una partida. Sirve como referencia para implementar nuevas habilidades sin romper las existentes.
 
+> **Nombres:** las habilidades se nombran como en el enum `HabilidadCarta` (Mardroeme, Cuerno del Comandante, Scorch…). En el catálogo propio de `seed-data.sql` las cartas que las llevan son: `MARDROEME` → *Hongo de la furia*; `CUERNO_DEL_COMANDANTE` → *Cuerno de guerra* (especial) y *Bardo errante* (unidad); `SCORCH` → *Llamarada* (especial) y *Brulote del clan* (unidad); `CLIMA_LIMPIO` → *Cielo despejado*; `DECOY` → *Señuelo*; `TORMENTA_SKELLIGE` → *Tempestad oceánica*. Los líderes llevan los nombres actuales (Aldora, Severo, Morvath, Ithria, Sigrun), emparejados por habilidad con los del catálogo anterior.
+
 ---
 
 ## Índice
@@ -24,7 +26,7 @@ Este documento especifica el orden de evaluación y la precedencia de los efecto
 |---|---|---|
 | **Activa** | Inmediatamente al jugar la carta (`procesarAlJugar`) | ESPIA, MEDICO, MUSTER, DECOY, CLIMA_LIMPIO, SCORCH, SCORCH_FILA, BERSERKER, MARDROEME |
 | **Pasiva** | Al calcular la fuerza (resolución de ronda o vista del tablero) | ENLACE_APRETADO, VINCULO_ESTRECHO, REFUERZO_MORAL, CUERNO_DEL_COMANDANTE |
-| **Clima** | Al calcular la fuerza; persiste en campo hasta Buen clima o fin de ronda | Cartas con `tipo = CLIMA` (incluye TORMENTA_SKELLIGE) |
+| **Clima** | Al calcular la fuerza; persiste en campo hasta Cielo despejado o fin de ronda | Cartas con `tipo = CLIMA` (incluye TORMENTA_SKELLIGE) |
 | **Slot lateral** | Persiste en campo como soporte de fila; máximo 1 por fila por jugador | CUERNO_DEL_COMANDANTE (ESPECIAL), MARDROEME (ESPECIAL) |
 | **Líder** | Una vez por partida, durante el turno del jugador (consume turno) | Ver sección [Habilidades de líder](#habilidades-de-líder) |
 
@@ -79,14 +81,14 @@ Las habilidades activas se disparan **una sola vez**, en el momento en que la ca
 5. El DECOY ocupa la misma fila que tenía la carta objetivo.
 6. El DECOY **no aporta fuerza** (su `fuerza` es `NULL` en catálogo).
 
-### CLIMA_LIMPIO (Buen clima)
+### CLIMA_LIMPIO (Cielo despejado)
 
 1. Al jugarse, primero va a `CAMPO` como cualquier carta.
 2. Inmediatamente después, `procesarBuenClima` mueve al `CEMENTERIO`:
    - Todas las cartas con `tipo = CLIMA` que estén en `CAMPO` (ambos jugadores).
-   - El propio Buen clima.
-3. **Buen clima no permanece en campo**.
-4. Si no hay clima activo, el efecto no produce error (simplemente descarta Buen clima solo).
+   - El propio Cielo despejado.
+3. **Cielo despejado no permanece en campo**.
+4. Si no hay clima activo, el efecto no produce error (simplemente descarta Cielo despejado solo).
 
 ### SCORCH
 
@@ -112,7 +114,7 @@ Habilidad de personaje (cartas UNIDAD). Efecto limitado a la fila donde se jugó
 4. Si `≥ 10`: se destruyen todas las unidades enemigas **no-héroe** de esa fila con la mayor fuerza efectiva individual.
 5. La carta permanece en campo como unidad normal.
 
-> Nota: `Clan Dimun Pirate` usa SCORCH (global), no SCORCH_FILA.
+> Nota: `Brulote del clan` usa SCORCH (global), no SCORCH_FILA.
 
 ### BERSERKER
 
@@ -182,7 +184,7 @@ Ambas habilidades tienen **el mismo efecto mecánico**:
 - Si hay múltiples cartas MORAL en la misma fila, el bonus se acumula (+1 por cada una, excluyendo la propia).
 - Los héroes **no reciben** el bonus de MORAL.
 
-Ejemplo: fila con [Soldado(5), Soldado(5), Crach an Craite MORAL(9)]:
+Ejemplo: fila con [Soldado(5), Soldado(5), Héroe con MORAL(9)]:
 - Cada Soldado recibe +1 → 6 cada uno.
 - Crach no recibe bonus (es héroe). Total: 6 + 6 + 9 = 21.
 
@@ -219,9 +221,9 @@ Una carta CLIMA activa **reduce a 1** la fuerza de todas las unidades **no-héro
 | Tormenta de escarcha | `CUERPO_A_CUERPO` | NEUTRAL |
 | Lluvia ácida | `DISTANCIA` | NEUTRAL |
 | Niebla espesa | `ASEDIO` | NEUTRAL |
-| Tormenta de Skellige | `DISTANCIA` **+** `ASEDIO` | SKELLIGE |
+| Tempestad oceánica | `DISTANCIA` **+** `ASEDIO` | SKELLIGE |
 
-> **Tormenta de Skellige** es la única carta que afecta dos filas simultáneamente. Su habilidad enum es `TORMENTA_SKELLIGE` y `resolverClimaActivo` la trata como caso especial, agregando ambas filas al conjunto activo.
+> **Tempestad oceánica** es la única carta que afecta dos filas simultáneamente. Su habilidad enum es `TORMENTA_SKELLIGE` y `resolverClimaActivo` la trata como caso especial, agregando ambas filas al conjunto activo.
 
 ### Inmunidad de héroes
 
@@ -242,11 +244,11 @@ Si el clima está activo en una fila **y** hay Commander's Horn en esa fila:
 
 - Pueden coexistir múltiples climas en distintas filas simultáneamente.
 - No hay efecto adicional por apilar dos climas en la misma fila.
-- Tormenta de Skellige + Lluvia ácida → DISTANCIA tiene doble clima, pero el resultado es el mismo (no-héroe = 1).
+- Tempestad oceánica + Lluvia ácida → DISTANCIA tiene doble clima, pero el resultado es el mismo (no-héroe = 1).
 
 ### Persistencia del clima
 
-- Las cartas CLIMA permanecen en `CAMPO` hasta que **Buen clima** las elimine o se resuelva la ronda.
+- Las cartas CLIMA permanecen en `CAMPO` hasta que **Cielo despejado** las elimine o se resuelva la ronda.
 - Al inicio de la ronda siguiente, el campo está vacío → no hay clima activo.
 - El clima **no se hereda** entre rondas.
 
@@ -295,8 +297,8 @@ Los líderes son cartas de tipo `LIDER` asignadas al mazo. Se activan mediante e
 
 | Habilidad enum | Líder | Efecto |
 |---|---|---|
-| `LIDER_CANCEL_LEADER` | Emhyr: El Blanco Llama | Al **crear la partida**, bloquea permanentemente el líder de **ambos** jugadores (`liderUsadoJ1/J2 = true`). Ninguno podrá usar su líder en toda la partida. |
-| `LIDER_DRAW_EXTRA` | Francesca: Flor del Valle | Al completar el **mulligan** (cuando el estado pasa a `EN_CURSO`), el jugador roba 1 carta adicional del mazo automáticamente. |
+| `LIDER_CANCEL_LEADER` | Severo, Mano de Hierro | Al **crear la partida**, bloquea permanentemente el líder de **ambos** jugadores (`liderUsadoJ1/J2 = true`). Ninguno podrá usar su líder en toda la partida. |
+| `LIDER_DRAW_EXTRA` | Ithria, Guardiana de Semillas | Al completar el **mulligan** (cuando el estado pasa a `EN_CURSO`), el jugador roba 1 carta adicional del mazo automáticamente. |
 
 ### Habilidades activas (requieren llamar al endpoint y consumen turno)
 
@@ -304,42 +306,42 @@ Los líderes son cartas de tipo `LIDER` asignadas al mazo. Se activan mediante e
 
 | Habilidad enum | Líder | Efecto |
 |---|---|---|
-| `LIDER_CLEAR_WEATHER` | Foltest: Señor Comandante del Norte | Elimina todas las cartas CLIMA del campo (ambos jugadores). Idéntico al efecto de Buen clima. |
+| `LIDER_CLEAR_WEATHER` | Aldora, Portadora del Alba | Elimina todas las cartas CLIMA del campo (ambos jugadores). Idéntico al efecto de Cielo despejado. |
 
 #### Buscar clima en mazo
 
 | Habilidad enum | Líder | Efecto |
 |---|---|---|
-| `LIDER_PICK_FOG` | Foltest: Rey de Temeria | Saca "Niebla espesa" del propio mazo y la juega directamente al campo (si existe en el mazo). Sin efecto si no está. |
-| `LIDER_PICK_RAIN` | Emhyr: Su Majestad Imperial | Saca "Lluvia acida" del propio mazo y la juega directamente al campo (si existe). |
-| `LIDER_PICK_FROST` | Francesca: Elfa de Sangre Pura | Saca "Tormenta de escarcha" del propio mazo y la juega directamente al campo (si existe). |
+| `LIDER_PICK_FOG` | Aldora, Señora de las Brumas | Saca "Niebla espesa" del propio mazo y la juega directamente al campo (si existe en el mazo). Sin efecto si no está. |
+| `LIDER_PICK_RAIN` | Severo, Llamador de Lluvias | Saca "Lluvia acida" del propio mazo y la juega directamente al campo (si existe). |
+| `LIDER_PICK_FROST` | Ithria, Hija de la Escarcha | Saca "Tormenta de escarcha" del propio mazo y la juega directamente al campo (si existe). |
 
 #### Cementerio
 
 | Habilidad enum | Líder | Efecto | Campo requerido en `UsarLiderRequest` |
 |---|---|---|---|
-| `LIDER_STEAL_GRAVEYARD` | Emhyr: Señor de las Aguas | Toma una carta del cementerio del **oponente** y la agrega a la propia mano. La carta cambia de propietario (`jugadorId`). | `targetCartaPartidaId` |
-| `LIDER_RESTORE_GRAVEYARD` | Eredin: Rey de la Cacería | Toma una carta del **propio** cementerio y la agrega a la propia mano. | `targetCartaPartidaId` |
-| `LIDER_SHUFFLE_GRAVEYARDS` | Crach an Craite: Señor de Ard Skellig | Devuelve **todas** las cartas del cementerio de ambos jugadores a sus respectivos mazos. | — |
+| `LIDER_STEAL_GRAVEYARD` | Severo, Señor de los Archivos | Toma una carta del cementerio del **oponente** y la agrega a la propia mano. La carta cambia de propietario (`jugadorId`). | `targetCartaPartidaId` |
+| `LIDER_RESTORE_GRAVEYARD` | Morvath, Devorador de Ecos | Toma una carta del **propio** cementerio y la agrega a la propia mano. | `targetCartaPartidaId` |
+| `LIDER_SHUFFLE_GRAVEYARDS` | Sigrun, Llamadora de Muertos | Devuelve **todas** las cartas del cementerio de ambos jugadores a sus respectivos mazos. | — |
 
 #### Descartar y robar
 
 | Habilidad enum | Líder | Efecto | Campo requerido |
 |---|---|---|---|
-| `LIDER_DISCARD_DRAW` | Eredin: Rompenieblas | Descarta exactamente 2 cartas de la propia mano y roba 1 carta aleatoria del propio mazo. Si el mazo está vacío, no se roba ninguna carta (sin error). | `descartarIds` (lista de exactamente 2 IDs) |
+| `LIDER_DISCARD_DRAW` | Morvath, Rompebrumas | Descarta exactamente 2 cartas de la propia mano y roba 1 carta aleatoria del propio mazo. Si el mazo está vacío, no se roba ninguna carta (sin error). | `descartarIds` (lista de exactamente 2 IDs) |
 
 #### Destruir unidades enemigas (estilo Scorch por fila)
 
 | Habilidad enum | Líder | Efecto |
 |---|---|---|
-| `LIDER_SCORCH_CAC` | Francesca: Enid an Gleanna | Si el total del campo enemigo en `CUERPO_A_CUERPO` ≥ 10, destruye la(s) unidad(es) enemigas más fuertes en esa fila. El total incluye la fuerza de los héroes y el bonus de Commander's Horn activo en esa fila. Los héroes no son elegibles para ser destruidos. |
-| `LIDER_SCORCH_RANGED` | Foltest: Hijo de Medell | Si el total del campo enemigo en `DISTANCIA` ≥ 10, destruye la(s) unidad(es) enemigas más fuertes. El total incluye la fuerza de los héroes y el bonus de Commander's Horn activo en esa fila. Los héroes no son elegibles para ser destruidos. |
+| `LIDER_SCORCH_CAC` | Ithria, Llama Verde | Si el total del campo enemigo en `CUERPO_A_CUERPO` ≥ 10, destruye la(s) unidad(es) enemigas más fuertes en esa fila. El total incluye la fuerza de los héroes y el bonus de Commander's Horn activo en esa fila. Los héroes no son elegibles para ser destruidos. |
+| `LIDER_SCORCH_RANGED` | Aldora, Martillo del Norte | Si el total del campo enemigo en `DISTANCIA` ≥ 10, destruye la(s) unidad(es) enemigas más fuertes. El total incluye la fuerza de los héroes y el bonus de Commander's Horn activo en esa fila. Los héroes no son elegibles para ser destruidos. |
 
 #### Revelar cartas del oponente
 
 | Habilidad enum | Líder | Efecto |
 |---|---|---|
-| `LIDER_REVEAL_HAND` | Emhyr: Emperador de Nilfgaard | Revela hasta 3 cartas aleatorias de la mano del oponente. Solo son visibles en el `PartidaDTO` del jugador que activó la habilidad, en el campo `oponente.cartasReveladas`. El oponente no ve que sus cartas fueron reveladas. |
+| `LIDER_REVEAL_HAND` | Severo, Emperador del Sol | Revela hasta 3 cartas aleatorias de la mano del oponente. Solo son visibles en el `PartidaDTO` del jugador que activó la habilidad, en el campo `oponente.cartasReveladas`. El oponente no ve que sus cartas fueron reveladas. |
 
 ### Habilidades pasivas (activar una vez → efecto permanente para la partida)
 
@@ -347,11 +349,11 @@ La activación marca `liderUsado = true`. El efecto se aplica en `calcularFuerza
 
 | Habilidad enum | Líder | Efecto | Aplica a |
 |---|---|---|---|
-| `LIDER_DOUBLE_CAC` | Eredin: Comandante de los Jinetes Rojos | Dobla la fuerza total de las unidades no-héroe propias en `CUERPO_A_CUERPO`. | Solo el campo propio |
-| `LIDER_DOUBLE_RANGED` | Francesca: La Más Hermosa | Dobla la fuerza total de las unidades no-héroe propias en `DISTANCIA`. | Solo el campo propio |
-| `LIDER_DOUBLE_SIEGE` | Foltest: El Sitiador | Dobla la fuerza total de las unidades no-héroe propias en `ASEDIO`. | Solo el campo propio |
-| `LIDER_DOUBLE_SPIES` | Eredin: El Traicionero | Dobla la fuerza de todas las cartas con habilidad `ESPIA` en campo (ambos jugadores). | Ambos campos |
-| `LIDER_HALF_WEATHER` | Birna Bran | Las propias unidades no-héroe bajo clima activo contribuyen `ceil(fuerza/2)` en lugar de 1. | Solo el campo propio |
+| `LIDER_DOUBLE_CAC` | Morvath, Señor de la Colmena | Dobla la fuerza total de las unidades no-héroe propias en `CUERPO_A_CUERPO`. | Solo el campo propio |
+| `LIDER_DOUBLE_RANGED` | Ithria, Voz del Bosque | Dobla la fuerza total de las unidades no-héroe propias en `DISTANCIA`. | Solo el campo propio |
+| `LIDER_DOUBLE_SIEGE` | Aldora, Reina de la Muralla | Dobla la fuerza total de las unidades no-héroe propias en `ASEDIO`. | Solo el campo propio |
+| `LIDER_DOUBLE_SPIES` | Morvath, Tejedor de Engaños | Dobla la fuerza de todas las cartas con habilidad `ESPIA` en campo (ambos jugadores). | Ambos campos |
+| `LIDER_HALF_WEATHER` | Sigrun, Señora de los Fiordos | Las propias unidades no-héroe bajo clima activo contribuyen `ceil(fuerza/2)` en lugar de 1. | Solo el campo propio |
 
 > Los líderes pasivos de doblado (DOUBLE_CAC, DOUBLE_RANGED, DOUBLE_SIEGE) se apilan con Commander's Horn cuando ambos están activos sin clima: `sumaNoHeroes × 2 (Horn) × 2 (líder) = × 4`.
 
@@ -383,9 +385,9 @@ El líder se expone en `JugadorPartidaDTO`:
 
 ```json
 {
-  "lider": { "id": 1, "nombre": "Foltest: Señor Comandante del Norte", "habilidad": "LIDER_CLEAR_WEATHER", ... },
+  "lider": { "id": 1, "nombre": "Aldora, Portadora del Alba", "habilidad": "LIDER_CLEAR_WEATHER", ... },
   "liderUsado": false,
-  "cartasReveladas": [...]         // Solo visible en `oponente` cuando Emhyr Emperador reveló cartas;
+  "cartasReveladas": [...]         // Solo visible en `oponente` cuando Severo, Emperador del Sol reveló cartas;
                                    // el propio jugador siempre recibe null en su propio objeto
 }
 ```
@@ -471,7 +473,7 @@ El siguiente diagrama muestra la jerarquía de efectos al calcular la fuerza de 
 | ESPIA (jugado) | — | La carta va al campo del oponente |
 | DECOY | Unidad en campo | Unidad vuelve a mano; DECOY toma su fila |
 | MUSTER | Copias en mazo | Todas pasan a campo, misma fila |
-| Buen clima | CLIMA en campo | Todos los CLIMA + Buen clima van al cementerio |
+| Cielo despejado | CLIMA en campo | Todos los CLIMA + Cielo despejado van al cementerio |
 | SCORCH (total ≥ 10) | — | Destruye unidad(es) con mayor fuerza efectiva en ambos campos |
 | SCORCH (total < 10) | — | Sin efecto |
 | SCORCH_FILA (total enemigo en fila ≥ 10, héroes + Horn incluidos) | — | Destruye unidad(es) enemigas no-héroe más fuertes en esa fila |
@@ -539,13 +541,13 @@ El Berserker regresa a la mano con `transformado = true` (el flag no se resetea)
 
 > Este es un caso inusual del engine — documentado como comportamiento esperado.
 
-### Buen clima sin clima activo
+### Cielo despejado sin clima activo
 
-No produce error. Buen clima simplemente va al cementerio sin mover nada más.
+No produce error. Cielo despejado simplemente va al cementerio sin mover nada más.
 
-### Tormenta de Skellige + Buen clima
+### Tempestad oceánica + Cielo despejado
 
-Buen clima elimina la Tormenta de Skellige como a cualquier otra carta CLIMA. Ambas filas (DISTANCIA y ASEDIO) recuperan la fuerza normal en el mismo acto.
+Cielo despejado elimina la Tempestad oceánica como a cualquier otra carta CLIMA. Ambas filas (DISTANCIA y ASEDIO) recuperan la fuerza normal en el mismo acto.
 
 ### Fin de ronda con slot lateral ocupado
 

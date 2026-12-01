@@ -2,11 +2,11 @@
 
 | | |
 |---|---|
-| **Versión** | 1.0 |
-| **Fecha** | 2026-11-02 |
+| **Versión** | 1.1 |
+| **Fecha** | 2026-12-01 (1.0: 2026-11-02) |
 | **Responsable** | Arielito |
 | **Audiencia** | Desarrolladores que consumen o modifican la librería; equipo de soporte |
-| **Versión de commons documentada** | `0.12.0` |
+| **Versión de commons documentada** | `0.13.1` (historial en §8) |
 | **Ruta local** | `C:\Users\arima\OneDrive\Escritorio\Commons\gwent-commons` |
 
 ---
@@ -23,7 +23,7 @@
 
 ## 2. Módulos de gwent-commons
 
-La librería está organizada en 5 módulos JAR independientes, todos bajo `com.arimar.gwent` versión `0.12.0`.
+La librería está organizada en 5 módulos JAR independientes, todos bajo `com.arimar.gwent` versión `0.13.1`.
 
 ```
 gwent-commons (pom raíz)
@@ -111,13 +111,17 @@ flowchart LR
 
 ### 3.4 gwent-security
 
-**Propósito:** Auto-configuración de validación JWT y la abstracción de identidad del usuario autenticado. Cualquier servicio que declare esta dependencia obtiene automáticamente un `JwtDecoder` configurado, sin copiar claves PEM ni escribir configuración de Spring Security.
+**Propósito:** Auto-configuración de validación JWT, la abstracción de identidad del usuario autenticado y (desde 0.13.1) el contexto de log de cada pedido. Cualquier servicio que declare esta dependencia obtiene automáticamente un `JwtDecoder` configurado, sin copiar claves PEM ni escribir configuración de Spring Security.
 
 | Clase | Package | Tipo | Qué es y cómo funciona |
 |---|---|---|---|
 | `Actor` | `security.actor` | Record (Lombok `@Data @Builder`) | Representa al jugador autenticado. Campos: `userId` (UUID), `gameId`, `username`, `tag`. Es el tipo que devuelve `ActorResolver.currentActor()` en cada servicio. |
 | `GwentJwtProperties` | `security.jwt` | Record `@ConfigurationProperties("gwent.security.jwt")` | Lee `gwent.security.jwt.jwks-uri` del `application.yml` del servicio. |
 | `GwentJwtDecoderAutoConfig` | `security.jwt` | `@AutoConfiguration` | Registra un bean `JwtDecoder` configurado con `NimbusJwtDecoder.withJwkSetUri(...)`. Se activa solo si `gwent.security.jwt.jwks-uri` está definido. Usa `@ConditionalOnMissingBean` para permitir override. |
+| `LogContext` | `security.logging` | Constantes | Nombres compartidos: header `X-Correlation-Id`, claves del MDC `correlationId` y `user`. |
+| `CorrelationIdFilter` | `security.logging` | Filtro servlet (`OncePerRequestFilter`) | Antes que todo: toma el `X-Correlation-Id` del pedido (si es válido, `[A-Za-z0-9-]{1,64}`) o genera uno de 12 caracteres, lo pone en el MDC y lo devuelve en la respuesta. Lo limpia al terminar. |
+| `UserMdcFilter` | `security.logging` | Filtro servlet | Después de Spring Security: pone en el MDC el `gameId#tag` del JWT (o el comienzo del `sub`). Sin token no agrega nada. |
+| `GwentLoggingAutoConfig` | `security.logging` | `@AutoConfiguration` (solo aplicaciones web servlet) | Registra los dos filtros: el de correlación con `HIGHEST_PRECEDENCE` y el de usuario en `SecurityProperties.DEFAULT_FILTER_ORDER + 1`. Cada servicio muestra esos valores con `logging.pattern.level: "%5p [%X{correlationId:-}] [%X{user:-}]"`. |
 
 **Cómo se activa:** está registrada en `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`. Spring Boot la descubre automáticamente al arrancar cualquier servicio que tenga `gwent-security` en el classpath y la propiedad `gwent.security.jwt.jwks-uri` configurada.
 
@@ -133,13 +137,16 @@ flowchart LR
 |---|---|---|---|
 | `GenericRestInvoker` | `communication.invoker` | Interface | Contrato del cliente HTTP interno. Método: `exchange(HttpMethod, url, body, headers, okType) → ServiceCallResponse<T>`. |
 | `GenericRestInvokerImpl` | `communication.invoker` | Implementación (`@Slf4j`) | Implementa `exchange()`. Loguea cada llamada saliente, ejecuta el request con `RestClient`, y según el status devuelve `ServiceCallResponse.ok` (2xx) o `ServiceCallResponse.error` (4xx/5xx). Intenta parsear el error como `GenericResponseDTO<ErrorDTO>` o como `ErrorDTO` directo (cuerpo máximo logueado: 3000 chars). |
-| `ServiceCallResponse<T>` | `communication.invoker` | Record | Encapsula el resultado de una llamada remota. Campos: `httpStatus`, `ok` (GenericResponseDTO<T>), `error` (ErrorDTO). `isOk()` retorna `true` si `ok != null`. |
+| `ServiceCallResponse<T>` | `communication.invoker` | Record | Encapsula el resultado de una llamada remota. Campos: `httpStatus`, `ok` (GenericResponseDTO<T>), `error` (ErrorDTO). `isOk()` retorna `true` si no hay `error` y el status es 2xx (desde 0.13.0; antes era `ok != null`, y un 204 contaba como error). `ok()` puede ser null en un 204. |
 | `RemoteServiceErrorMapper` | `communication.error` | Interface | Convierte un `ErrorDTO` + `HttpStatusCode` en una excepción local (`InternalService4xxErrorException`, `InternalService5xxErrorException` o `RemoteServiceCommunicationException`). |
 | `RemoteServiceErrorMapperImpl` | `communication.error` | Implementación (final) | Implementa el mapeo: 4xx → `InternalService4xxErrorException`, 5xx → `InternalService5xxErrorException`, otros → `RemoteServiceCommunicationException`. |
 | `AuthForwardingInterceptor` | `communication.security` | `ClientHttpRequestInterceptor` | Intercepta cada request saliente del `RestClient`. Si el request entrante tiene header `Authorization`, lo copia al saliente (si este no lo tiene ya). Garantiza que el JWT del usuario llegue a todos los servicios internos sin que el código de negocio lo gestione. |
-| `CommonsCommunicationAutoConfig` | `communication.config` | `@AutoConfiguration` | Registra los cuatro beans anteriores con `@ConditionalOnMissingBean`. Se activa automáticamente en cualquier servicio con `gwent-communication` en el classpath. |
+| `CorrelationIdForwardingInterceptor` | `communication.security` | `ClientHttpRequestInterceptor` | Desde 0.13.1: agrega a cada request saliente el `X-Correlation-Id` del MDC (si no viene ya). Así el mismo id aparece en los logs de todos los servicios que tocó un pedido. |
+| `CommonsCommunicationAutoConfig` | `communication.config` | `@AutoConfiguration` | Registra los beans anteriores con `@ConditionalOnMissingBean`; el `RestClient` lleva los dos interceptores (token y correlationId). Se activa automáticamente en cualquier servicio con `gwent-communication` en el classpath. |
 
-**Cómo se activa:** registrada en `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`. No requiere ninguna declaración en el código del servicio consumidor.
+**Cómo se activa:** registrada en `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`. No requiere ninguna declaración en el código del servicio consumidor. (Hasta 0.13.0 el archivo estaba en otra ruta y Spring no lo descubría: los servicios la importaban a mano con `@ImportAutoConfiguration`. **Ya no hay que hacerlo**; un test de la librería verifica que se descubra.)
+
+**Logs del invoker (desde 0.13.1):** una línea por llamada, `HTTP POST url -> 200 (34 ms)` en INFO; 4xx en WARN y 5xx o sin respuesta en ERROR, con el cuerpo del error. El inicio de la llamada va en DEBUG.
 
 **Patrón de uso en los `*ServiceClient`** de cada servicio:
 
@@ -163,10 +170,10 @@ throw errorMapper.toException(cfg.getName(), cfg.getPlayersMeUrl(),
 | `gwent-common` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `gwent-contracts` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `gwent-domain` | ✓ | — | — | — | — | — |
-| `gwent-security` | — | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `gwent-security` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `gwent-communication` | — | ✓ | ✓ | ✓ | ✓ | ✓ |
 
-**Por qué `auth-service` no usa `gwent-security`:** ese módulo configura la *validación* de JWTs (JWKS). `auth-service` no valida tokens ajenos; los *firma*. Su seguridad es distinta: configura `permitAll` en todos sus endpoints y no necesita `JwtDecoder`.
+**`auth-service` y `gwent-security`:** lo declara por los filtros de log (correlationId). No usa la validación de JWTs: `auth-service` no valida tokens ajenos, los *firma*, y como no define `gwent.security.jwt.jwks-uri`, `GwentJwtDecoderAutoConfig` no se activa. Todos sus endpoints son `permitAll`.
 
 **Por qué `auth-service` no usa `gwent-communication`:** es el único servicio que no llama a ningún otro servicio interno.
 
@@ -177,9 +184,10 @@ throw errorMapper.toException(cfg.getName(), cfg.getPlayersMeUrl(),
 | Auto-config | Módulo | Se activa cuando | Beans que registra |
 |---|---|---|---|
 | `GwentJwtDecoderAutoConfig` | `gwent-security` | `gwent.security.jwt.jwks-uri` está definido en `application.yml` | `JwtDecoder` (NimbusJwtDecoder con JWKS dinámico) |
-| `CommonsCommunicationAutoConfig` | `gwent-communication` | Siempre que el módulo esté en el classpath | `AuthForwardingInterceptor`, `RestClient`, `GenericRestInvoker`, `RemoteServiceErrorMapper` |
+| `CommonsCommunicationAutoConfig` | `gwent-communication` | Siempre que el módulo esté en el classpath | `AuthForwardingInterceptor`, `CorrelationIdForwardingInterceptor`, `RestClient`, `GenericRestInvoker`, `RemoteServiceErrorMapper` |
+| `GwentLoggingAutoConfig` | `gwent-security` | Aplicación web servlet | `FilterRegistrationBean` de `CorrelationIdFilter` y de `UserMdcFilter` |
 
-Ambas usan `@ConditionalOnMissingBean`: si un servicio necesita comportamiento diferente, puede declarar su propio bean con el mismo tipo y la auto-config lo respeta.
+Todas usan `@ConditionalOnMissingBean`: si un servicio necesita comportamiento diferente, puede declarar su propio bean con el mismo tipo y la auto-config lo respeta.
 
 ---
 
@@ -222,7 +230,7 @@ sequenceDiagram
 
 ## 7. Impacto de un cambio en gwent-commons
 
-Como la librería se publica en el repositorio Maven local y los servicios la declaran con versión fija (`0.12.0`), **cualquier cambio requiere un proceso explícito**:
+Como la librería se publica en el repositorio Maven local y los servicios la declaran con versión fija (`0.13.1`, propiedad `gwent.commons.version` del pom), **cualquier cambio requiere un proceso explícito**:
 
 1. Modificar el código en `gwent-commons`.
 2. Ejecutar `mvn install` en el proyecto `gwent-commons` para publicar el nuevo JAR en `~/.m2`.
@@ -236,7 +244,17 @@ Como la librería se publica en el repositorio Maven local y los servicios la de
 | `gwent-common` (ej: campos de `ErrorDTO` o `GenericResponseDTO`) | **Alto** — afecta la serialización de todas las respuestas y el parsing de errores remotos. | Todos |
 | `gwent-contracts` (ej: campos de `RegisterRequest`) | **Medio-Alto** — rompe el contrato entre BFF y auth-service. | `auth-service`, `bff-service` |
 | `gwent-domain` (`UserEntity`) | **Bajo** — solo afecta `auth-service`. | `auth-service` |
-| `gwent-security` (ej: campos de `Actor`) | **Medio** — afecta los `ActorResolver` de todos los servicios que expanden el Actor. | Todos excepto `auth-service` |
+| `gwent-security` (ej: campos de `Actor`, filtros de log) | **Medio** — afecta los `ActorResolver` y los logs de todos los servicios. | Todos (`auth-service` solo por los filtros de log) |
 | `gwent-communication` (ej: lógica de `GenericRestInvokerImpl`) | **Medio** — cambia el comportamiento de todas las llamadas inter-servicio. | Todos excepto `auth-service` |
 
 > **Recomendación para cambios breaking (rompen compatibilidad):** incrementar la versión minor (ej: `0.12.0` → `0.13.0`) y migrar los servicios uno a uno. Cambios incompatibles en `gwent-common` son los de mayor riesgo porque afectan a todos.
+
+---
+
+## 8. Historial de versiones
+
+| Versión | Cambios | Qué cambia en los servicios |
+|---|---|---|
+| `0.12.0` | Versión documentada originalmente. | — |
+| `0.13.0` | `ServiceCallResponse.isOk()` = sin `ErrorDTO` y status 2xx; `RemoteServiceCommunicationException` tolera `error == null` (DT-18). | Un 204 ya no se trata como error: se quitaron los parches locales de `JugadorServiceClient` (ingame) e `IngameServiceClient.deleteMazo()` (BFF). |
+| `0.13.1` | El `AutoConfiguration.imports` de gwent-communication pasa a `META-INF/spring/` (se descubre solo). Contexto de log: `CorrelationIdFilter`, `UserMdcFilter`, `GwentLoggingAutoConfig` y `CorrelationIdForwardingInterceptor`. El invoker loguea una línea por llamada (4xx WARN, 5xx ERROR). | Se quitaron los `@ImportAutoConfiguration(CommonsCommunicationAutoConfig.class)`. Cada `application.yml` define `logging.pattern.level` con `[correlationId] [usuario]` y deja Spring Security en INFO. |

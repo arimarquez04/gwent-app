@@ -104,7 +104,7 @@ public class PartidaService {
         log.info("[P-{}] Partida creada: J1={} (mazo={}) vs J2={} (mazo={})",
                 partida.getId(), jugadorId, req.getMazoId(), req.getOponenteId(), req.getMazoOponenteId());
 
-        // LIDER_CANCEL_LEADER (Emhyr: El Blanco Llama) auto-activates at game creation
+        // LIDER_CANCEL_LEADER (Severo, Mano de Hierro) auto-activates at game creation
         HabilidadCarta liderJ1 = getLiderHabilidadSafe(partida, jugadorId);
         HabilidadCarta liderJ2 = getLiderHabilidadSafe(partida, req.getOponenteId());
         if (liderJ1 == HabilidadCarta.LIDER_CANCEL_LEADER || liderJ2 == HabilidadCarta.LIDER_CANCEL_LEADER) {
@@ -195,7 +195,7 @@ public class PartidaService {
             partida.setRondaActual(1);
             log.info("[P-{}] Mulligan completado → EN_CURSO, ronda 1", partida.getId());
 
-            // LIDER_DRAW_EXTRA (Francesca: Flor del Valle) auto-activates when match starts
+            // LIDER_DRAW_EXTRA (Ithria, Guardiana de Semillas) auto-activates when match starts
             if (getLiderHabilidadSafe(partida, partida.getJugadorUnoId()) == HabilidadCarta.LIDER_DRAW_EXTRA
                     && !partida.isLiderUsadoJugadorUno()) {
                 habilidadService.robarCartas(partida, partida.getJugadorUnoId(), 1);
@@ -634,7 +634,7 @@ public class PartidaService {
         HabilidadCarta opLiderHab     = getLiderHabilidadSafe(partida, opId);
         boolean        opLiderUsado   = viewerEsJ1 ? partida.isLiderUsadoJugadorDos() : partida.isLiderUsadoJugadorUno();
 
-        // Revealed cards (Emhyr Emperador): viewer's revealed cards are shown in oponente section
+        // Revealed cards (Severo, Emperador del Sol): viewer's revealed cards are shown in oponente section
         String reveladasStr = viewerEsJ1 ? partida.getCartasReveladasJ1() : partida.getCartasReveladasJ2();
         List<Long> reveladasIds = parseIds(reveladasStr);
         List<CartaPartidaDTO> cartasReveladasOponente = cartasOponente.stream()

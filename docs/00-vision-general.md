@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| **Versión** | 1.0 |
-| **Fecha** | 2026-11-02 |
+| **Versión** | 1.1 |
+| **Fecha** | 2026-12-01 (1.0: 2026-11-02) |
 | **Responsable** | Arielito |
 | **Audiencia** | Desarrolladores actuales y futuros, equipo de soporte y mantenimiento |
 
@@ -21,9 +21,11 @@ Gwent MS es el backend de un videojuego de cartas basado en Gwent (el juego dent
 - Partidas completas con máquina de estados (mulligan → rondas → fin).
 - Desafíos entre jugadores que derivan en partidas.
 - Leaderboard (tabla de posiciones) global.
+- Frontend web (`frontend/`, React + Vite + TypeScript) que consume el BFF.
+- Servidor MCP (`mcp-server/`) para que una sesión de Claude juegue como un jugador más, también a través del BFF.
 
 **Qué no cubre:**
-- Interfaz de usuario (no hay frontend implementado; el acceso es via Postman o Swagger).
+- Clientes nativos o móviles: los clientes son el frontend web y el servidor MCP (y Postman / Swagger para pruebas).
 - Notificaciones en tiempo real (WebSockets, Server-Sent Events).
 - Monetización, microtransacciones ni marketplace de cartas.
 - Migraciones de base de datos automáticas (Flyway/Liquibase); el esquema se gestiona manualmente con `seed-data.sql` y `ddl-auto: update`.
@@ -87,6 +89,8 @@ Gwent MS es el backend de un videojuego de cartas basado en Gwent (el juego dent
 | **ingame-service** | 8083 | Catálogo de cartas, colección del jugador, mazos y la lógica completa de partidas. Gestiona la máquina de estados de cada partida y todas las habilidades de cartas y líderes. | Tablas `gw_carta_catalogo`, `gw_carta_jugador`, `gw_mazo`, `gw_mazo_carta`, `gw_partida`, `gw_carta_partida`, `gw_ronda` |
 | **ranking-service** | 8084 | Leaderboard global y posición individual. Lee directamente la tabla `gw_jugador` (propiedad de `jugador-service`) en modo solo lectura (`@Immutable`). Ver nota de deuda técnica en §7. | Tabla `gw_jugador` (compartida, lectura) |
 | **solicitud-service** | 8086 | Gestión de desafíos entre jugadores: crear, aceptar, rechazar, cancelar. Al aceptar, llama a `ingame-service` para crear la partida y guarda el `partidaId` resultante. | Tabla `gw_solicitud` |
+| **frontend** | 5173 (dev) | Cliente web: registro, perfil, colección, mazos, desafíos y la mesa de juego. Solo habla con el BFF (en desarrollo, Vite reenvía `/api` al puerto 8080). Ver `frontend/README.md`. | — |
+| **mcp-server** | — (stdio) | Servidor MCP: tools, resources y prompts para que Claude juegue con una cuenta. Es un cliente del BFF; Claude Code lo arranca como proceso hijo. Ver `mcp-server/README.md`. | — |
 
 ---
 
@@ -99,7 +103,9 @@ Gwent MS es el backend de un videojuego de cartas basado en Gwent (el juego dent
 id: 26f45824-83db-4b5d-b2ad-ba37ca41a1b1
 ---
 flowchart TB
-    user["👤 Desarrollador / QA\n(Postman / Swagger)"]
+    user["👤 Jugador\n(frontend web :5173)"]
+    claude["🤖 Claude\n(Claude Code + mcp-server)"]
+    qa["👤 Desarrollador / QA\n(Postman / Swagger)"]
 
     subgraph gwentms["**Gwent MS**\nBackend del juego de cartas Gwent"]
         bff["bff-service\n:8080\nÚnico punto de entrada"]
@@ -108,10 +114,12 @@ flowchart TB
     mysql[("🗄️ MySQL\nlocalhost:3306\nBase de datos: gwent")]
 
     user -->|"HTTP REST\n/api/**"| bff
+    claude -->|"HTTP REST\n/api/**"| bff
+    qa -->|"HTTP REST\n/api/**"| bff
     gwentms -->|"JDBC / JPA\nTodos los servicios"| mysql
 ```
 
-> No existen sistemas externos adicionales: sin broker de mensajes, sin caché, sin proveedor de imágenes ni frontend implementado.
+> No existen sistemas externos adicionales: sin broker de mensajes, sin caché ni proveedor de imágenes. El frontend y el servidor MCP están en este mismo repositorio y son clientes del BFF, como cualquier otro.
 
 ---
 
@@ -124,7 +132,8 @@ flowchart TB
 id: 6f3364b8-923f-4ad4-9fae-196deca178de
 ---
 flowchart TB
-    user["👤 Desarrollador / QA \n (Postman)"]
+    user["👤 Jugador \n frontend web (React) :5173"]
+    claude["🤖 Claude \n mcp-server (Java, stdio)"]
 
     subgraph gwentms["Gwent MS — Microservicios (Spring Boot 3.5.10 · Java 21)"]
         direction TB
@@ -143,6 +152,7 @@ flowchart TB
     mysql[("🗄️ MySQL :3306 \n Base de datos: gwent")]
 
     user -->|"HTTP REST /api/**"| bff
+    claude -->|"HTTP REST /api/**"| bff
 
     bff -->|"POST /auth/v1/register \n POST /auth/v1/login \n PATCH .../password"| auth
     bff -->|"GET·PATCH /api/v1/players/me \n POST /match-result (interno)"| jugador
