@@ -25,6 +25,9 @@ $RunDir = Join-Path $env:LOCALAPPDATA 'GwentMS'
 $LogDir = Join-Path $RunDir 'logs'
 $RunStateFile = Join-Path $RunDir 'running.json'
 
+# Acceso desde la red local (docs\plan-acceso-lan.md): regla del firewall que crea configurar-lan.ps1.
+$LanFirewallRule = 'GwentMS-Frontend-LAN'
+
 # Servidor MCP: Claude Code usa esta copia del jar (si usara la de target\, Windows la bloquearía y no se podría recompilar)
 $McpFolder = Join-Path $RepoRoot 'mcp-server'
 $McpJar = Join-Path $RunDir 'mcp\gwent-mcp.jar'
@@ -89,6 +92,20 @@ function Test-Port([int]$port) {
     } finally {
         $client.Close()
     }
+}
+
+<# IPv4 de esta PC en la red local: la de cada adaptador conectado que tiene puerta de enlace (Wi-Fi, Ethernet). #>
+function Get-LanAddresses {
+    Get-NetIPConfiguration -ErrorAction SilentlyContinue |
+        Where-Object { $_.IPv4DefaultGateway -and $_.NetAdapter.Status -eq 'Up' } |
+        ForEach-Object { [pscustomobject]@{ Interface = $_.InterfaceAlias; Index = $_.InterfaceIndex; Address = $_.IPv4Address[0].IPAddress } }
+}
+
+<# $true si lo que escucha en ese puerto atiende solo a esta PC (127.0.0.1 / ::1); $null si no escucha nada. #>
+function Test-SoloLocal([int]$port) {
+    $direcciones = @(Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue | ForEach-Object { $_.LocalAddress })
+    if ($direcciones.Count -eq 0) { return $null }
+    return -not ($direcciones | Where-Object { $_ -notin '127.0.0.1', '::1' })
 }
 
 <#

@@ -1,8 +1,8 @@
 ﻿<#
 .SYNOPSIS
-  Crea en el escritorio tres accesos directos: "Gwent MS" (levanta todo y abre el navegador), "Gwent MS - Cerrar"
-  (cierra lo que se levantó) y "Gwent MS - Logs" (logs de todos los servicios en vivo). Se puede volver a correr:
-  pisa los que ya existen.
+  Crea en el escritorio cuatro accesos directos: "Gwent MS" (levanta todo y abre el navegador), "Gwent MS (red
+  local)" (lo mismo, abierto a otras PC de la red: start.ps1 -Lan), "Gwent MS - Cerrar" (cierra lo que se levantó) y
+  "Gwent MS - Logs" (logs de todos los servicios en vivo). Se puede volver a correr: pisa los que ya existen.
 
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File .\scripts\create-shortcuts.ps1
@@ -14,6 +14,7 @@ $powershell = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.
 
 foreach ($item in @(
         @{ Name = 'Gwent MS'; Script = 'start.ps1'; Icon = 'imageres.dll,1'; Args = '-Pause' },
+        @{ Name = 'Gwent MS (red local)'; Script = 'start.ps1'; Icon = 'imageres.dll,1'; Args = '-Lan -Pause' },
         @{ Name = 'Gwent MS - Cerrar'; Script = 'stop.ps1'; Icon = 'imageres.dll,93'; Args = '-Pause' },
         @{ Name = 'Gwent MS - Logs'; Script = 'logs.ps1'; Icon = 'imageres.dll,96'; Args = '' })) {
     $path = Join-Path $desktop "$($item.Name).lnk"

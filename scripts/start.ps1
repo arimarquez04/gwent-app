@@ -30,10 +30,16 @@
 .PARAMETER Logs
   Al terminar, abre otra ventana con los logs de todos los servicios en vivo (scripts\logs.ps1).
 
+.PARAMETER Lan
+  Abre el frontend a la red local para jugar desde otra computadora y muestra la dirección. Antes hay que correr una
+  vez scripts\configurar-lan.ps1 (firewall, MySQL y tipo de red). Los servicios internos escuchan siempre solo en
+  127.0.0.1, con o sin -Lan. Detalle en docs\plan-acceso-lan.md.
+
 .PARAMETER Pause
   Al terminar con un error, espera Enter antes de cerrar la ventana (lo usan los accesos directos).
 
 .EXAMPLE
+  powershell -ExecutionPolicy Bypass -File .\scripts\start.ps1 -Lan
   powershell -ExecutionPolicy Bypass -File .\scripts\start.ps1
   powershell -ExecutionPolicy Bypass -File .\scripts\start.ps1 -Rebuild
   powershell -ExecutionPolicy Bypass -File .\scripts\start.ps1 -ReiniciarBase
@@ -44,6 +50,7 @@ param(
     [switch]$Confirmado,
     [switch]$NoBrowser,
     [switch]$Logs,
+    [switch]$Lan,
     [switch]$Pause
 )
 
@@ -125,8 +132,10 @@ try {
         $log = Join-Path $LogDir "$($svc.Name).log"
         Remove-Item $log -ErrorAction SilentlyContinue
         # Sin redirigir su salida (así no queda atado a esta ventana): el log lo escribe Spring Boot en un archivo.
+        # server.address=127.0.0.1: los servicios solo atienden a esta PC; desde la red se entra únicamente por el
+        # frontend (Vite reenvía /api al BFF). Ver docs\plan-acceso-lan.md.
         $process = Start-Process -FilePath $java -WindowStyle Hidden -PassThru -WorkingDirectory $folder `
-            -ArgumentList '-jar', "`"$jar`"", "--logging.file.name=`"$log`""
+            -ArgumentList '-jar', "`"$jar`"", "--logging.file.name=`"$log`"", '--server.address=127.0.0.1'
         $state[$svc.Name] = $process.Id
         Write-RunState $state
         $iniciados += @{ Svc = $svc; Process = $process; Log = $log }
@@ -147,7 +156,14 @@ try {
 
     # --- 3. Frontend ---
     if (Test-Url $AppUrl) {
-        Write-Host '  Frontend: ya estaba corriendo'
+        $soloLocal = Test-SoloLocal 5173
+        if ($Lan -and $soloLocal) {
+            Write-Host '  Frontend: ya estaba corriendo, pero solo para esta PC. Para abrirlo a la red: stop.ps1 y start.ps1 -Lan' -ForegroundColor Yellow
+        } elseif (-not $Lan -and $soloLocal -eq $false) {
+            Write-Host '  Frontend: ya estaba corriendo y sigue abierto a la red local (se abrió con -Lan)' -ForegroundColor Yellow
+        } else {
+            Write-Host '  Frontend: ya estaba corriendo'
+        }
     } else {
         $frontend = Join-Path $RepoRoot 'frontend'
         if (-not (Test-Path (Join-Path $frontend 'node_modules\vite'))) {
@@ -156,8 +172,10 @@ try {
             if ($LASTEXITCODE -ne 0) { Write-Host $output; Stop-WithError 'No se pudieron instalar las dependencias del frontend.' }
         }
         # Servidor de desarrollo de Vite: toma los cambios del código al instante y reenvía /api al BFF (vite.config.ts).
-        $vite = Start-Process -FilePath 'node' -WorkingDirectory $frontend -WindowStyle Hidden -PassThru `
-            -ArgumentList 'node_modules\vite\bin\vite.js', '--port', '5173', '--strictPort'
+        # Con -Lan, --host lo hace escuchar en todas las interfaces (si no, solo en localhost).
+        $viteArgs = @('node_modules\vite\bin\vite.js', '--port', '5173', '--strictPort')
+        if ($Lan) { $viteArgs += '--host' }
+        $vite = Start-Process -FilePath 'node' -WorkingDirectory $frontend -WindowStyle Hidden -PassThru -ArgumentList $viteArgs
         $state['frontend'] = $vite.Id
         Write-RunState $state
         $deadline = (Get-Date).AddSeconds(60)
@@ -165,7 +183,36 @@ try {
         if (-not (Test-Url $AppUrl)) {
             Stop-WithError 'El frontend no arrancó (¿el puerto 5173 está ocupado por otro programa?).'
         }
-        Write-Host '  Frontend: listo'
+        Write-Host "  Frontend: listo$(if ($Lan) { ' (abierto a la red local)' })"
+    }
+
+    # --- Red local: dirección para la otra PC y lo que falte configurar ---
+    $lanUrls = @()
+    if ($Lan) {
+        $redes = @(Get-LanAddresses)
+        $perfiles = @(Get-NetConnectionProfile -ErrorAction SilentlyContinue)
+        $hayRegla = [bool](Get-NetFirewallRule -Name $LanFirewallRule -ErrorAction SilentlyContinue)
+        if (-not $redes) { Write-Host '  Red local: esta PC no está conectada a ninguna red.' -ForegroundColor Yellow }
+        foreach ($red in $redes) {
+            $lanUrls += "http://$($red.Address):5173"
+            $perfil = ($perfiles | Where-Object { $_.InterfaceIndex -eq $red.Index } | Select-Object -First 1).NetworkCategory
+            $tipo = switch ("$perfil") { 'Public' { 'Pública' } 'Private' { 'Privada' } 'DomainAuthenticated' { 'de dominio' } default { "$perfil" } }
+            Write-Host "  Red local ($($red.Interface), red $tipo): http://$($red.Address):5173"
+            if ("$perfil" -eq 'Public') {
+                Write-Host '    La red está marcada como Pública: el firewall no deja entrar. Corré scripts\configurar-lan.ps1.' -ForegroundColor Yellow
+            }
+            # Los servicios internos no tienen que responder por la IP de la red.
+            $expuestos = @($Services | Where-Object {
+                $c = New-Object System.Net.Sockets.TcpClient
+                try { $c.BeginConnect($red.Address, $_.Port, $null, $null).AsyncWaitHandle.WaitOne(300) -and $c.Connected } catch { $false } finally { $c.Close() }
+            })
+            if ($expuestos) {
+                Write-Host "    Atención: $(($expuestos | ForEach-Object { $_.Name }) -join ', ') atiende pedidos de la red (¿se abrió desde el IDE?). Conviene cerrarlo y abrirlo con start.ps1." -ForegroundColor Yellow
+            }
+        }
+        if (-not $hayRegla) {
+            Write-Host '    Falta la regla del firewall para el puerto 5173: corré una vez scripts\configurar-lan.ps1.' -ForegroundColor Yellow
+        }
     }
 
     # --- 4. Servidor MCP (para Claude) ---
@@ -180,6 +227,7 @@ try {
     if ($Logs) {
         Start-Process -FilePath 'powershell.exe' -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$(Join-Path $PSScriptRoot 'logs.ps1')`""
     }
+    if ($lanUrls) { Write-Host "`nDesde otra PC de la red: $($lanUrls -join ' o ')" -ForegroundColor Green }
     Write-Host "`nListo: $AppUrl. Logs en $LogDir (en vivo: scripts\logs.ps1). Para cerrar: scripts\stop.ps1" -ForegroundColor Green
     if ($Pause) { Start-Sleep -Seconds 3 }
 } catch {

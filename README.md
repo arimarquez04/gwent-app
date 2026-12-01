@@ -13,10 +13,11 @@ Requisitos: Java 21, Maven, Node 20+ y MySQL 8 (servicio `MySQL80`, usuario `roo
 | Levantar MySQL, los seis servicios y el frontend | `scripts\start.ps1` (crea la base si está vacía y recompila lo que cambió) | **Gwent MS** |
 | Cerrar lo que levantó `start.ps1` | `scripts\stop.ps1` | **Gwent MS - Cerrar** |
 | Ver los logs de todos los servicios en vivo | `scripts\logs.ps1` (filtros `-Servicio`, `-Nivel`, `-Buscar <correlationId>`) | **Gwent MS - Logs** |
+| Jugar desde otra PC de la red local | Una vez: `scripts\configurar-lan.ps1` (administrador: firewall, MySQL y tipo de red). Después: `scripts\start.ps1 -Lan`, que muestra la dirección. Ver [docs/plan-acceso-lan.md](docs/plan-acceso-lan.md) | **Gwent MS (red local)** |
 | Reiniciar la base con el catálogo (borra todo) | `scripts\start.ps1 -ReiniciarBase` | |
 | Registrar el servidor MCP en Claude Code (para que Claude juegue) | `scripts\registrar-mcp.ps1 -Identificador <cuenta> -Permisos` | |
 
-La aplicación queda en http://localhost:5173. Logs en `%LOCALAPPDATA%\GwentMS\logs`.
+La aplicación queda en http://localhost:5173. Los seis servicios escuchan solo en `127.0.0.1`: desde la red se entra únicamente por el frontend (con `-Lan`). Logs en `%LOCALAPPDATA%\GwentMS\logs`.
 
 ## Componentes del repositorio
 
