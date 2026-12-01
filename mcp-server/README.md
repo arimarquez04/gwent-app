@@ -19,15 +19,32 @@ Copy-Item target\gwent-mcp.jar "$env:LOCALAPPDATA\GwentMS\mcp\gwent-mcp.jar" -Fo
 
 ### Claude Code
 
+Con el script, desde la raíz del repo (pide la clave sin mostrarla):
+
+```powershell
+scripts\registrar-mcp.ps1 -Identificador tuGameId#1234 -Permisos
+```
+
+1. Compila el MCP si hace falta y copia el jar.
+2. **Verifica la cuenta** contra la aplicación: con una clave incorrecta no registra nada.
+3. Registra el servidor en Claude Code (`--scope local`), reemplazando uno anterior con el mismo nombre.
+4. Con `-Permisos`, agrega los permisos de la sección siguiente, sumándolos a los que ya haya.
+
+Opciones:
+- `-Nombre gwent-b` registra otro servidor, por ejemplo una segunda cuenta para que Claude juegue contra sí mismo.
+- `-SinVerificar` registra sin comprobar la cuenta (con la aplicación caída igual registra, avisando).
+
+`scripts\start.ps1` también recompila el MCP cuando cambia su código. Si una sesión de Claude Code lo está usando, Windows bloquea el jar: el script avisa, y hay que cerrar la sesión (o desconectar el servidor con `/mcp`) y volver a correrlo.
+
+A mano, lo mismo es:
+
 ```powershell
 claude mcp add --scope local gwent -e GWENT_IDENTIFIER=tuGameId#1234 -e GWENT_PASSWORD=tuClave -- java -jar "$env:LOCALAPPDATA\GwentMS\mcp\gwent-mcp.jar"
 claude mcp get gwent        # debería decir "Connected"
 ```
 
 - Con `--scope local`, las credenciales quedan en `~/.claude.json` (tu usuario, este proyecto): no van al repo.
-- Para cambiar de cuenta: `claude mcp remove gwent -s local` y volver a agregarlo.
-- Para que Claude juegue contra sí mismo: dos servidores (`gwent-a` y `gwent-b`) con cuentas distintas.
-- Después de copiar un jar nuevo, reiniciá la sesión (o reconectá con `/mcp`).
+- Después de un jar nuevo, reiniciá la sesión (o reconectá con `/mcp`).
 
 ### Claude Desktop
 
@@ -56,7 +73,7 @@ En `%APPDATA%\Claude\claude_desktop_config.json`:
 
 ### Permisos (que Claude no pida confirmación en cada jugada)
 
-Claude Code pide permiso antes de cada tool de un MCP. Para jugar sin interrupciones y que **solo** pida confirmación para `borrar_mazo` y `abandonar_partida`, que no se deshacen, agregá en `.claude/settings.local.json` del proyecto (no se commitea):
+Claude Code pide permiso antes de cada tool de un MCP. Para jugar sin interrupciones y que **solo** pida confirmación para `borrar_mazo` y `abandonar_partida`, que no se deshacen, se agrega esto en `.claude/settings.local.json` del proyecto (no se commitea). `registrar-mcp.ps1 -Permisos` lo hace solo.
 
 ```json
 {

@@ -25,6 +25,46 @@ $RunDir = Join-Path $env:LOCALAPPDATA 'GwentMS'
 $LogDir = Join-Path $RunDir 'logs'
 $RunStateFile = Join-Path $RunDir 'running.json'
 
+# Servidor MCP: Claude Code usa esta copia del jar (si usara la de target\, Windows la bloquearía y no se podría recompilar)
+$McpFolder = Join-Path $RepoRoot 'mcp-server'
+$McpJar = Join-Path $RunDir 'mcp\gwent-mcp.jar'
+
+<#
+  Fecha del archivo más nuevo del que depende un jar: su código (src y pom.xml) y, salvo -SinCommons, los jars de
+  gwent-commons instalados en Maven local (un "mvn install" de commons también obliga a recompilar los servicios).
+  Si es posterior al jar, hay que recompilar.
+#>
+function Get-SourceTimestamp([string]$folder, [switch]$SinCommons) {
+    $files = @(Get-Item (Join-Path $folder 'pom.xml')) + @(Get-ChildItem (Join-Path $folder 'src') -Recurse -File)
+    if (-not $SinCommons) {
+        $commons = Join-Path $env:USERPROFILE '.m2\repository\com\arimar\gwent'
+        $files += @(Get-ChildItem $commons -Recurse -Filter '*.jar' -ErrorAction SilentlyContinue)
+    }
+    return ($files | Measure-Object -Property LastWriteTime -Maximum).Maximum
+}
+
+<#
+  Compila el servidor MCP si su código cambió desde la última copia (o con -Forzar) y copia el jar a $McpJar.
+  Devuelve un texto con lo que pasó. Si Claude Code lo está usando, Windows bloquea el jar: no se puede reemplazar y
+  se avisa (el compilado queda en mcp-server\target). Lanza una excepción si no compila.
+#>
+function Update-McpJar([switch]$Forzar) {
+    if (-not (Test-Path $McpFolder)) { return 'no hay carpeta mcp-server' }
+    $desactualizado = $Forzar -or -not (Test-Path $McpJar) -or
+        ((Get-SourceTimestamp $McpFolder -SinCommons) -gt (Get-Item $McpJar).LastWriteTime)
+    if (-not $desactualizado) { return 'al día' }
+
+    $output = Invoke-Native $McpFolder { & mvn -q package -DskipTests }
+    if ($LASTEXITCODE -ne 0) { throw "No se pudo compilar mcp-server:`n$output" }
+    New-Item -ItemType Directory -Force -Path (Split-Path $McpJar) | Out-Null
+    try {
+        Copy-Item (Join-Path $McpFolder 'target\gwent-mcp.jar') $McpJar -Force -ErrorAction Stop
+    } catch {
+        return 'compilado, pero no se pudo reemplazar el jar: lo está usando una sesión de Claude Code. Cerrala (o desconectá el servidor con /mcp) y volvé a correr el script.'
+    }
+    return 'compilado y actualizado (las sesiones de Claude Code abiertas lo toman al reconectar con /mcp)'
+}
+
 function Initialize-AppFolders {
     New-Item -ItemType Directory -Force -Path $RunDir, $LogDir | Out-Null
 }

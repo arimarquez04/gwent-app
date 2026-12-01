@@ -14,6 +14,7 @@ Requisitos: Java 21, Maven, Node 20+ y MySQL 8 (servicio `MySQL80`, usuario `roo
 | Cerrar lo que levantó `start.ps1` | `scripts\stop.ps1` | **Gwent MS - Cerrar** |
 | Ver los logs de todos los servicios en vivo | `scripts\logs.ps1` (filtros `-Servicio`, `-Nivel`, `-Buscar <correlationId>`) | **Gwent MS - Logs** |
 | Reiniciar la base con el catálogo (borra todo) | `scripts\start.ps1 -ReiniciarBase` | |
+| Registrar el servidor MCP en Claude Code (para que Claude juegue) | `scripts\registrar-mcp.ps1 -Identificador <cuenta> -Permisos` | |
 
 La aplicación queda en http://localhost:5173. Logs en `%LOCALAPPDATA%\GwentMS\logs`.
 

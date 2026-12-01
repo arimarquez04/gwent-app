@@ -9,6 +9,8 @@
      plano. Los jars se copian a %LOCALAPPDATA%\GwentMS (así se puede volver a compilar con todo corriendo) y los
      logs quedan en %LOCALAPPDATA%\GwentMS\logs.
   3. Frontend: instala las dependencias la primera vez y levanta Vite en http://localhost:5173.
+  4. Servidor MCP: si su código cambió, lo compila y copia el jar a %LOCALAPPDATA%\GwentMS\mcp (lo que usa Claude
+     Code). Para registrarlo en Claude Code: scripts\registrar-mcp.ps1.
   Lo que ya esté corriendo (por ejemplo, un servicio levantado desde el IDE) se reutiliza.
   Todo lo que levanta este script se cierra con scripts\stop.ps1.
 
@@ -52,18 +54,6 @@ function Stop-WithError([string]$message) {
     Write-Host "`n$message" -ForegroundColor Red
     if ($Pause) { Read-Host 'Presioná Enter para cerrar' | Out-Null }
     exit 1
-}
-
-<#
-  Fecha del archivo más nuevo del que depende el jar del servicio: su código (src y pom.xml) y los jars de
-  gwent-commons instalados en Maven local (un "mvn install" de commons también obliga a recompilar).
-  Si es posterior al jar, hay que recompilar.
-#>
-function Get-SourceTimestamp([string]$folder) {
-    $commons = Join-Path $env:USERPROFILE '.m2\repository\com\arimar\gwent'
-    $files = @(Get-Item (Join-Path $folder 'pom.xml')) + @(Get-ChildItem (Join-Path $folder 'src') -Recurse -File) +
-        @(Get-ChildItem $commons -Recurse -Filter '*.jar' -ErrorAction SilentlyContinue)
-    return ($files | Measure-Object -Property LastWriteTime -Maximum).Maximum
 }
 
 try {
@@ -176,6 +166,14 @@ try {
             Stop-WithError 'El frontend no arrancó (¿el puerto 5173 está ocupado por otro programa?).'
         }
         Write-Host '  Frontend: listo'
+    }
+
+    # --- 4. Servidor MCP (para Claude) ---
+    # No es parte de la aplicación: si no compila, se avisa y la aplicación sigue igual.
+    try {
+        Write-Host "  MCP: $(Update-McpJar)"
+    } catch {
+        Write-Host "  MCP: $($_.Exception.Message)" -ForegroundColor Yellow
     }
 
     if (-not $NoBrowser) { Start-Process $AppUrl }
