@@ -5,9 +5,10 @@ $RepoRoot = Split-Path -Parent $PSScriptRoot
 
 $AppUrl = 'http://localhost:5173'
 $MySqlService = 'MySQL80'
-# Las mismas credenciales que spring.datasource en el application.yml de cada servicio.
-$DbUser = 'root'
-$DbPassword = 'admin'
+# Las mismas credenciales que spring.datasource en el application.yml de cada servicio: GWENT_DB_USER y
+# GWENT_DB_PASSWORD si están definidas (variables de entorno de Windows), si no los valores de desarrollo.
+$DbUser = if ($env:GWENT_DB_USER) { $env:GWENT_DB_USER } else { 'root' }
+$DbPassword = if ($env:GWENT_DB_PASSWORD) { $env:GWENT_DB_PASSWORD } else { 'admin' }
 
 # Servicios en el orden en que se compilan y se muestran. Jar = nombre con el que se copia a $RunDir.
 $Services = @(

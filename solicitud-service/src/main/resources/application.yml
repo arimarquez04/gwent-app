@@ -6,8 +6,8 @@ spring:
     name: solicitud-service
   datasource:
     url: jdbc:mysql://localhost:3306/gwent?serverTimezone=UTC&useSSL=false&allowPublicKeyRetrieval=true
-    username: root
-    password: admin
+    username: ${GWENT_DB_USER:root}
+    password: ${GWENT_DB_PASSWORD:admin}
     driver-class-name: com.mysql.cj.jdbc.Driver
   jpa:
     show-sql: true

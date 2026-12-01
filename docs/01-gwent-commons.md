@@ -7,7 +7,7 @@
 | **Responsable** | Arielito |
 | **Audiencia** | Desarrolladores que consumen o modifican la librería; equipo de soporte |
 | **Versión de commons documentada** | `0.13.1` (historial en §8) |
-| **Ruta local** | `C:\Users\arima\OneDrive\Escritorio\Commons\gwent-commons` |
+| **Repositorio** | [arimarquez04/gwent-commons](https://github.com/arimarquez04/gwent-commons) (se clona aparte de este repo) |
 
 ---
 
@@ -17,7 +17,7 @@
 
 **No es un microservicio**: no corre como proceso independiente, no tiene endpoints propios y no se despliega. Es un JAR (o conjunto de JARs) que se declara como dependencia en el `pom.xml` de cada servicio y queda embebido en su empaquetado final.
 
-**Cómo se publica:** se instala en el repositorio Maven local (`~/.m2`) mediante `mvn install` desde `C:\Users\arima\OneDrive\Escritorio\Commons\gwent-commons`. Los servicios la consumen desde ahí. No está publicada en un repositorio remoto (Maven Central, Nexus, etc.).
+**Cómo se publica:** se instala en el repositorio Maven local (`~/.m2`) mediante `mvn install` desde la carpeta donde se clonó gwent-commons. Los servicios la consumen desde ahí. No está publicada en un repositorio remoto (Maven Central, Nexus, etc.).
 
 ---
 

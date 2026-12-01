@@ -7,8 +7,8 @@ spring:
     name: auth-service
   datasource:
     url: jdbc:mysql://localhost:3306/gwent?serverTimezone=UTC&useSSL=false&allowPublicKeyRetrieval=true&useSSL=false
-    username: root
-    password: admin
+    username: ${GWENT_DB_USER:root}
+    password: ${GWENT_DB_PASSWORD:admin}
     driver-class-name: com.mysql.cj.jdbc.Driver
   jpa:
     hibernate:

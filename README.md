@@ -6,7 +6,7 @@ Juego de cartas por turnos inspirado en Gwent, con **microservicios con Spring B
 
 ## Cómo levantar todo (Windows)
 
-Requisitos: Java 21, Maven, Node 20+ y MySQL 8 (servicio `MySQL80`, usuario `root` / `admin`), y [gwent-commons](https://github.com/arimarquez04/gwent-commons) instalado en Maven local (`mvn clean install`).
+Requisitos: Java 21, Maven, Node 20+ y MySQL 8 (servicio `MySQL80`; usuario `root` / `admin` por defecto, se cambian con las variables de entorno `GWENT_DB_USER` y `GWENT_DB_PASSWORD`), y [gwent-commons](https://github.com/arimarquez04/gwent-commons) instalado en Maven local (`mvn clean install`).
 
 | Acción | Comando | Acceso directo (`scripts\create-shortcuts.ps1`) |
 |---|---|---|

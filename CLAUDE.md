@@ -50,7 +50,7 @@ Spring Boot 3.x microservices (Java 21) with a BFF pattern. All public traffic e
 - `auth-service` — 8085 (`/auth/v1`)
 - `solicitud-service` — 8086 (`/solicitud/v1`)
 
-**Database:** MySQL on `localhost:3306`, database `gwent`, user `root`/`admin`. All services share the same DB instance.
+**Database:** MySQL on `localhost:3306`, database `gwent`, user `root`/`admin` by default (dev values; override with the `GWENT_DB_USER` / `GWENT_DB_PASSWORD` env vars, read by every service's `application.yml` and by `scripts\common.ps1`). All services share the same DB instance.
 
 ## gwent-commons Library
 

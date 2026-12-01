@@ -17,8 +17,7 @@ public class SwaggerConfig {
                         .description("")
                         .version("1.0.0")
                         .contact(new Contact().name("Ariel Marquez")
-                                .email("arimarquez2444@gmail.com")
-                                .url("https://github.com/arimarquez2444"))
+                                .url("https://github.com/arimarquez04"))
                         .license(new License().name("Apache 2.0")
                                 .url("http://springdoc.org")));
     }
