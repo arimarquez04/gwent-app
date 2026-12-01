@@ -19,7 +19,9 @@ import java.util.Base64;
 final class BffFixtures {
 
     static final String URL = "http://bff.test";
-    static final ObjectMapper JSON = new ObjectMapper();
+    /** Como el de Spring Boot: ignora los campos que no están en los records (el BFF manda más de los que se usan). */
+    static final ObjectMapper JSON = new ObjectMapper()
+            .configure(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
 
     private BffFixtures() {
     }

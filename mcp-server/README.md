@@ -2,14 +2,24 @@
 
 Servidor MCP para que una sesión de Claude (Claude Code o Claude Desktop) use Gwent MS como un jugador. Es un cliente del BFF, igual que el frontend. Plan completo y fases: [docs/plan-mcp-server.md](../docs/plan-mcp-server.md).
 
-**Estado:** Fase 1. Tools: `ping` y `ver_sesion`.
+**Estado:** Fase 2. Tools de conexión y de consulta (todas de solo lectura).
 
 ## Tools
 
-| Tool | Qué hace |
-|---|---|
-| `ping` | Comprueba que el servidor responde. No necesita la aplicación ni una cuenta. |
-| `ver_sesion` | Con qué cuenta juega esta instancia. Inicia sesión si hace falta, así que también prueba la conexión y las credenciales. |
+| Tool | Parámetros | Qué hace |
+|---|---|---|
+| `ping` | — | Comprueba que el servidor responde. No necesita la aplicación ni una cuenta. |
+| `ver_sesion` | — | Con qué cuenta juega esta instancia. Inicia sesión si hace falta, así que también prueba la conexión y las credenciales. |
+| `ver_perfil` | — | Apodo, gameId#tag, nivel, victorias/derrotas/empates y puesto en el ranking. |
+| `ver_ranking` | `cantidad?` (1-100, 20) | Ranking global, con el `jugadorId` de cada uno (para desafiar). |
+| `ver_coleccion` | `faccion?`, `tipo?` | Cartas propias con sus copias. |
+| `ver_catalogo` | `faccion?`, `tipo?` | Todas las cartas, con habilidad explicada y cuántas copias se tienen (0 = sin desbloquear). |
+| `listar_mazos` | — | Mazos con id, facción, estado, líder y unidades. |
+| `ver_mazo` | `mazoId` | Detalle de un mazo y cuántas unidades le faltan para activarlo. |
+| `ver_desafios` | — | Desafíos recibidos y enviados pendientes, con apodos. |
+| `ver_partida` | `partidaId?` | La mesa completa: turno, vidas, filas, clima, mano (con los ids para jugar), cementerios y rondas. Sin id, la partida en curso. |
+
+Las salidas son texto pensado para el modelo (`texto/Formato.java`): siempre traen los ids que hacen falta para la próxima acción, con la forma `[id 812]`, y explican las habilidades en castellano (`texto/Textos.java`). Los filtros aceptan cómo lo escribe Claude: `"reino del norte"`, `"Scoia'tael"`, `"unidad"`.
 
 Si una tool falla, Claude recibe `isError: true` con el motivo en castellano: no hay cuenta configurada, la clave es incorrecta, la aplicación no está levantada o el mensaje de error del backend.
 

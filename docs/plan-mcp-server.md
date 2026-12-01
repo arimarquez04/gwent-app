@@ -33,7 +33,9 @@ Claude Code ──stdio──► gwent-mcp (Spring Boot, sin servidor web)
 
 ## 3. Herramientas (tools)
 
-Las tools usan el lenguaje del juego, no el de los endpoints. Cada respuesta trae un texto legible para el modelo y los datos estructurados en JSON.
+Las tools usan el lenguaje del juego, no el de los endpoints. Cada respuesta es un texto pensado para el modelo, con los ids que necesita para la próxima acción.
+
+> **Cambio en la fase 2:** el plan original preveía además los datos estructurados en JSON. Al ver las salidas reales, el texto ya trae todo lo necesario y duplicarlo en JSON solo gastaría contexto del modelo; se devuelve solo texto.
 
 | Grupo | Tool | Qué hace | Endpoint del BFF |
 |---|---|---|---|
