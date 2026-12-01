@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Versión** | 1.0 |
+| **Versión** | 1.1 |
 | **Fecha** | 2026-12-01 |
 | **Responsable** | Arielito |
-| **Estado** | Implementado (pasos 1 a 4); los pasos 5 y 6 se hacen a mano |
+| **Estado** | Implementado y aplicado en esta PC (pasos 1 a 4). Pendiente: los pasos 5 y 6, que se hacen a mano, y la prueba desde otra PC |
 
 ## Propósito y alcance
 
@@ -81,6 +81,22 @@ Desde la **otra** PC (en PowerShell):
 
 En esta PC, `start.ps1 -Lan` ya revisa la regla del firewall, el perfil de red y que el BFF no responda por la IP de la red, y avisa si algo falta.
 
+### Resultado de la puesta en marcha (2026-12-01)
+
+Medido en esta PC después de correr `configurar-lan.ps1` y `start.ps1 -Lan`, conectándose a la IP de la red:
+
+| Prueba | Resultado |
+|---|---|
+| Regla del 5173 | Activa, perfil Privado, origen LocalSubnet |
+| Reglas amplias de `java.exe` y `node.exe` (TCP y UDP) | Desactivadas, anotadas en `%LOCALAPPDATA%\GwentMS\lan-reglas-desactivadas.json` |
+| MySQL | Escucha en `127.0.0.1` (3306 y 33060); copia de `my.ini` en `my.ini.gwent-backup` |
+| Red Wi-Fi | Privada |
+| Puerto 5173 por la IP de la red | Responde: la página carga, el login funciona y una llamada BFF → ingame da 200 |
+| Puertos 8080, 8083, 8085, 3306 y 33060 por la IP de la red | No responden |
+| Prueba desde otra PC | **Pendiente** |
+
+Un error encontrado al probar: la ruta de `my.ini` (`C:\ProgramData\MySQL\MySQL Server 8.0\my.ini`) tiene espacios y la primera versión del script la cortaba. Se corrigió antes de aplicarlo.
+
 ## Escenarios de error
 
 | Síntoma | Causa probable | Qué hacer |
@@ -105,3 +121,4 @@ En esta PC, `start.ps1 -Lan` ya revisa la regla del firewall, el perfil de red y
 - No exponer el juego a internet: nada de abrir el 5173 en el router.
 - El endpoint interno `match-result` (DT-13) queda protegido por estar en `127.0.0.1`, no por una autorización propia.
 - Un servicio levantado a mano desde el IDE no recibe `--server.address`: escucha en todas las interfaces como antes. Con las reglas amplias desactivadas el firewall lo bloquea igual.
+- Las credenciales de MySQL del repositorio (`root` / `admin`) son públicas. Con MySQL en `127.0.0.1` el riesgo es bajo; para cambiarlas están `GWENT_DB_USER` y `GWENT_DB_PASSWORD` (DT-23).

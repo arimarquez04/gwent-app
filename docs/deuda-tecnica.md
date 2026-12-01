@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| **Versión** | 1.0 |
-| **Fecha** | 2026-11-02 |
+| **Versión** | 1.1 |
+| **Fecha** | 2026-12-01 (1.0: 2026-11-02) |
 | **Responsable** | Arielito |
 
 Este archivo centraliza toda la deuda técnica y las limitaciones conocidas del sistema. Cada ítem tiene una referencia al proceso o módulo donde fue detectado.
@@ -26,7 +26,7 @@ Este archivo centraliza toda la deuda técnica y las limitaciones conocidas del 
 | [DT-10](#dt-10) | ~~Partida que termina por `usar-lider` no notifica el resultado~~ (resuelto) | Alta | `ingame-service` | `ingame-ciclo-partida` |
 | [DT-11](#dt-11) | ~~Notificación de resultado best-effort, previa al commit y no idempotente~~ (resuelto; el reintento programado espera a DT-13) | Media | `ingame-service`, `jugador-service` | `ingame-ciclo-partida` |
 | [DT-12](#dt-12) | ~~Sin abandono, rendición ni timeout de partida~~ (abandono resuelto; timeout pendiente) | Media | `ingame-service` | `ingame-ciclo-partida` |
-| [DT-13](#dt-13) | `match-result` y creación de partida aceptan cualquier JWT de jugador (match-result mitigado: solo acepta resultados verdaderos) | **Media** (según exposición de red) | `jugador-service`, `ingame-service` | `ingame-ciclo-partida` |
+| [DT-13](#dt-13) | `match-result` y creación de partida aceptan cualquier JWT de jugador (match-result mitigado: solo acepta resultados verdaderos; servicios solo en `127.0.0.1`) | **Media** (según exposición de red) | `jugador-service`, `ingame-service` | `ingame-ciclo-partida` |
 | [DT-14](#dt-14) | ~~Copias por carta en el mazo sin validar; el catálogo no alcanza para 22 unidades~~ (resuelto; mínimo en 22 con el catálogo propio) | Alta | `ingame-service` | `ingame-mazos-y-cartas` |
 | [DT-15](#dt-15) | ~~Editar el líder de un mazo cambia el líder de la partida en curso~~ (resuelto) | Alta | `ingame-service` | `ingame-mazos-y-cartas` |
 | [DT-16](#dt-16) | ~~Un mazo usado en una partida no se puede borrar (409 genérico)~~ (resuelto) | Media | `ingame-service` | `ingame-mazos-y-cartas` |
@@ -36,6 +36,7 @@ Este archivo centraliza toda la deuda técnica y las limitaciones conocidas del 
 | [DT-20](#dt-20) | ~~MUSTER con copias en el mazo falla con 500~~ (resuelto) | Alta | `ingame-service` | `plan-tests-partidas` |
 | [DT-21](#dt-21) | ~~Cuerno y Mardroeme como slot lateral quedan sin fila~~ (resuelto) | Alta | `ingame-service` | `plan-tests-partidas` |
 | [DT-22](#dt-22) | ~~La clave privada que firma los JWT estaba versionada en git~~ (rotada; queda en el historial) | **Crítica** | `auth-service` | revisión de seguridad |
+| [DT-23](#dt-23) | Credenciales de desarrollo de MySQL públicas (`root` / `admin`) | Baja | Todos | revisión de seguridad |
 
 ---
 
@@ -205,6 +206,7 @@ Este archivo centraliza toda la deuda técnica y las limitaciones conocidas del 
   - **Orden de despliegue:** primero ingame-service (endpoint `/resultado`, `partidaId` en el body). Un jugador-service nuevo rechaza los reportes sin `partidaId`; mientras tanto los resultados quedan pendientes y se reintentan.
   - Tests: `JugadorServiceMatchResultTest` (12), RS-01 a RS-03 y PC-19 en ingame.
   - **Sigue abierto:** `POST /ingame/v1/partidas` acepta cualquier JWT (partidas no aceptadas, victorias regaladas abandonando) y no hay identidad de servicio para jobs. El arreglo de fondo sigue siendo client credentials.
+  - **Aislamiento de red (2026-12-01):** `start.ps1` arranca los seis servicios con `--server.address=127.0.0.1` y `configurar-lan.ps1` desactiva las reglas del firewall que dejaban entrar todo a `java.exe` en redes Públicas. Desde otra máquina ya no se llega a `jugador-service` ni a `ingame-service`: solo al frontend, y por él al BFF. Un jugador con su JWT todavía puede llamar a `POST /ingame/v1/partidas` **desde esta misma PC**, así que el arreglo de fondo sigue pendiente. Un servicio arrancado a mano desde el IDE no recibe `--server.address`. Ver `docs/plan-acceso-lan.md`.
 
 ---
 
@@ -363,3 +365,17 @@ Este archivo centraliza toda la deuda técnica y las limitaciones conocidas del 
   - Se generó un par nuevo. Se comprobó que un token firmado con la clave vieja recibe 401 en el BFF, con el `kid` viejo y también con el `kid` actual.
   - Los tests de auth-service usan su propio par en `target/test-jwt-keys`.
 - **Pendiente:** la clave vieja sigue en el historial de git (y en cualquier clon o fork). Ya no sirve para firmar tokens aceptados, pero quitarla del historial exige reescribirlo (`git filter-repo`) y hacer un push forzado, lo que cambia los hashes de todos los commits desde `9111784`.
+
+---
+
+### DT-23
+**Credenciales de desarrollo de MySQL públicas (`root` / `admin`)**
+
+- **Severidad:** Baja — MySQL solo acepta conexiones de esta PC.
+- **Servicios:** todos (los seis `application.yml`) y los scripts.
+- **Descripción:** el usuario `root` y la clave `admin` estaban escritos en cada `application.yml` y en `scripts/common.ps1`, en un repositorio público. Quien tenga acceso de red a MySQL puede entrar como administrador de la base.
+- **Fuente:** `spring.datasource` de cada servicio; `$DbUser` / `$DbPassword` en `scripts/common.ps1`.
+- **Estado:** **Mitigado (2026-12-01).**
+  - Los servicios y los scripts leen `GWENT_DB_USER` y `GWENT_DB_PASSWORD`. Si no están definidas usan `root` / `admin`, así que el repositorio sigue sirviendo tal como se clona.
+  - MySQL escucha solo en `127.0.0.1` (`bind-address` en `my.ini`, puesto por `configurar-lan.ps1`).
+- **Pendiente:** cambiar la clave real de MySQL y definir las variables. Por ejemplo, `ALTER USER 'root'@'localhost' IDENTIFIED BY '<nueva>';` y `setx GWENT_DB_PASSWORD "<nueva>"` (abrir una consola nueva antes de `start.ps1`). A futuro, un usuario propio para la aplicación con permisos solo sobre la base `gwent`, en lugar de `root`.

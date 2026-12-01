@@ -11,11 +11,13 @@ npm install
 npm run dev        # http://localhost:5173
 ```
 
-En desarrollo, Vite reenvía `/api` al BFF (`vite.config.ts`), así que no hace falta CORS. Si el BFF no está en `localhost:8080`:
+En desarrollo, Vite reenvía `/api` al BFF (`vite.config.ts`), así que no hace falta CORS. El destino por defecto es `http://127.0.0.1:8080` y no `localhost`: el BFF escucha solo en IPv4 local (`start.ps1` lo arranca con `--server.address=127.0.0.1`) y `localhost` puede resolverse primero a `::1`. Si el BFF está en otro lado:
 
 ```bash
 BFF_URL=http://otra-maquina:8080 npm run dev
 ```
+
+**Jugar desde otra PC de la red local:** `scripts\start.ps1 -Lan` arranca Vite con `--host` (escucha en todas las interfaces) y muestra la dirección, por ejemplo `http://192.168.1.x:5173`. La otra PC entra solo por Vite; los servicios siguen cerrados a la red. Antes hay que correr una vez `scripts\configurar-lan.ps1`. Detalle en [docs/plan-acceso-lan.md](../docs/plan-acceso-lan.md).
 
 Otros scripts: `npm run typecheck`, `npm run build` (typecheck + build a `dist/`), `npm run preview`.
 

@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| **Versión** | 1.0 |
-| **Fecha** | 2026-11-02 |
+| **Versión** | 1.1 |
+| **Fecha** | 2026-12-01 (1.0: 2026-11-02) |
 | **Responsable** | Arielito |
 | **Audiencia** | Desarrolladores, equipo de soporte |
 | **Servicios involucrados** | `bff-service`, `auth-service`, `jugador-service` |
@@ -273,6 +273,20 @@ El JWT está firmado con RS256. Claims incluidos:
 
 Las constantes de nombres de claims vienen de `JwtClaimNames` [commons] (`gwent-contracts`). Los `ActorResolver` de cada servicio las usan para extraer el `Actor` del `SecurityContext`.
 
+### Clave de firma
+
+| Regla | Detalle | Fuente |
+|---|---|---|
+| R-K1 | El par RSA **no está en el repositorio**. Vive en `%LOCALAPPDATA%\GwentMS\keys\private.pem` y `public.pem` (PKCS#8 y X.509). La carpeta se cambia con la variable de entorno `GWENT_JWT_KEYS_DIR`. | `auth-service/application.yml` → `gwent.jwt.keys-dir` |
+| R-K2 | Si no existe **ninguna** de las dos claves, auth-service genera un par RSA 2048 nuevo al arrancar y lo avisa con un WARN. Si existe **solo una**, no arranca: generar la otra daría un par que no coincide. | `JwtService.prepararClaves()`, `gwent.jwt.generate-if-missing` |
+| R-K3 | El header `kid` es la huella RFC 7638 de la clave pública (antes era fijo, `gwent-auth-key`). | `JwtService.huella()` |
+| R-K4 | Los demás servicios validan con el JWKS (`GET /.well-known/jwks.json`). Lo cachean y lo vuelven a bajar cuando llega un `kid` desconocido, así que una rotación no requiere reiniciarlos. | `GwentJwtDecoderAutoConfig` [commons] |
+| R-K5 | Los tests de auth-service usan su propio par en `target/test-jwt-keys`. | `AuthServiceApplicationTests` |
+
+**Rotar la clave:** cerrar auth-service, borrar los dos archivos y volver a abrirlo. Los tokens emitidos con la clave anterior dejan de valer (401). El frontend cierra la sesión y pide volver a iniciarla; el servidor MCP se vuelve a loguear solo.
+
+**Historia:** hasta el 2026-12-01 el par estaba versionado en `auth-service/src/main/resources/keys/`. Se rotó y ese par ya no se acepta, pero sigue en el historial de git (DT-22).
+
 ---
 
 ## 8. Escenarios de error
@@ -300,6 +314,7 @@ Fuente: ausencia de `@Transactional` o lógica de compensación en `bff-service/
 | TTL del JWT | 900 segundos (15 minutos) | `auth-service/application.yml` → `gwent.jwt.ttl-seconds` |
 | Issuer del JWT | `"gwent-auth"` | `auth-service/application.yml` → `gwent.jwt.issuer` |
 | Audience del JWT | `"gwent-bff"` | `auth-service/application.yml` → `gwent.jwt.audience` |
+| Clave de firma | RSA 2048, en `%LOCALAPPDATA%\GwentMS\keys` (o `GWENT_JWT_KEYS_DIR`); se genera si no existe | `auth-service/application.yml` → `gwent.jwt.keys-dir`, `generate-if-missing` |
 | Longitud mínima de `username` | 3 caracteres | `RegisterRequest` [commons] |
 | Longitud máxima de `username` | 20 caracteres | `RegisterRequest` [commons] |
 | Longitud mínima de `password` | 8 caracteres | `RegisterRequest` [commons] |
@@ -321,6 +336,7 @@ Los ítems de deuda asociados a este proceso están centralizados en [docs/deuda
 | [DT-07](../deuda-tecnica.md#dt-07) | ~~Métodos sin invoker en `AuthServiceClient` (código muerto)~~ (resuelto) |
 | [DT-08](../deuda-tecnica.md#dt-08) | ~~`AuthService` en `bff-service` es una clase vacía sin rol~~ (resuelto) |
 | [DT-09](../deuda-tecnica.md#dt-09) | Registro sin rollback: si `jugador-service` falla, el usuario queda sin perfil |
+| [DT-22](../deuda-tecnica.md#dt-22) | ~~La clave privada que firma los JWT estaba versionada en git~~ (rotada; queda en el historial) |
 
 **Pendiente de confirmar:**
 - **P1:** Comportamiento al intentar login con un usuario que tiene cuenta en `gw_user` pero no tiene perfil en `gw_jugador` (inconsistencia DT-09): ¿el sistema devuelve un error útil o uno confuso para soporte?

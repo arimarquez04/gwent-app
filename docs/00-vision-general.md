@@ -89,7 +89,7 @@ Gwent MS es el backend de un videojuego de cartas basado en Gwent (el juego dent
 | **ingame-service** | 8083 | Catálogo de cartas, colección del jugador, mazos y la lógica completa de partidas. Gestiona la máquina de estados de cada partida y todas las habilidades de cartas y líderes. | Tablas `gw_carta_catalogo`, `gw_carta_jugador`, `gw_mazo`, `gw_mazo_carta`, `gw_partida`, `gw_carta_partida`, `gw_ronda` |
 | **ranking-service** | 8084 | Leaderboard global y posición individual. Lee directamente la tabla `gw_jugador` (propiedad de `jugador-service`) en modo solo lectura (`@Immutable`). Ver nota de deuda técnica en §7. | Tabla `gw_jugador` (compartida, lectura) |
 | **solicitud-service** | 8086 | Gestión de desafíos entre jugadores: crear, aceptar, rechazar, cancelar. Al aceptar, llama a `ingame-service` para crear la partida y guarda el `partidaId` resultante. | Tabla `gw_solicitud` |
-| **frontend** | 5173 (dev) | Cliente web: registro, perfil, colección, mazos, desafíos y la mesa de juego. Solo habla con el BFF (en desarrollo, Vite reenvía `/api` al puerto 8080). Ver `frontend/README.md`. | — |
+| **frontend** | 5173 (dev) | Cliente web: registro, perfil, colección, mazos, desafíos y la mesa de juego. Solo habla con el BFF (en desarrollo, Vite reenvía `/api` a `127.0.0.1:8080`). Es lo único que se puede abrir a la red local (`start.ps1 -Lan`, ver `docs/plan-acceso-lan.md`). Ver `frontend/README.md`. | — |
 | **mcp-server** | — (stdio) | Servidor MCP: tools, resources y prompts para que Claude juegue con una cuenta. Es un cliente del BFF; Claude Code lo arranca como proceso hijo. Ver `mcp-server/README.md`. | — |
 
 ---
@@ -218,7 +218,8 @@ flowchart LR
 | Principio | Cómo se aplica |
 |---|---|
 | **Identidad desde el JWT, nunca desde el body** | Todos los servicios extraen el `userId` del actor via `actorResolver.currentActor()`. El cliente nunca envía su propio `playerId`. Fuente: CLAUDE.md y todos los controllers. |
-| **BFF como único punto de entrada** | Solo `bff-service` escucha en 8080 y tiene `permitAll` en `/api/v1/auth/register` y `login`. Los servicios internos no deberían ser accesibles desde fuera. |
+| **BFF como único punto de entrada** | Solo `bff-service` expone la API pública (`/api/**`) y tiene `permitAll` en `/api/v1/auth/register` y `login`. `start.ps1` arranca los seis servicios con `--server.address=127.0.0.1` y MySQL escucha en `127.0.0.1` (`configurar-lan.ps1`): desde otra máquina solo se llega al frontend, que reenvía `/api` al BFF. Ver `docs/plan-acceso-lan.md`. |
+| **Secretos fuera del repositorio** | La clave que firma los JWT vive en `%LOCALAPPDATA%\GwentMS\keys` y auth-service la genera si no existe. Las credenciales de MySQL salen de `GWENT_DB_USER` / `GWENT_DB_PASSWORD` (con valores de desarrollo por defecto). |
 | **Token propagado, no reemitido** | `AuthForwardingInterceptor` [commons] copia el header `Authorization` entrante a cada llamada saliente. El BFF no regenera tokens. |
 | **Errores estandarizados** | Cada servicio tiene un `GlobalExceptionHandler` que devuelve `ErrorDTO` [commons]. `GenericRestInvokerImpl` lo parsea al recibir respuestas de error de otros servicios. |
 | **Auto-configuración vía librería** | `gwent-commons` activa beans mediante `@AutoConfiguration` registradas en `META-INF/spring/`. Los servicios no declaran esos beans; solo declaran la dependencia Maven. |
@@ -234,5 +235,8 @@ La deuda técnica del sistema está centralizada en [docs/deuda-tecnica.md](deud
 | [DT-01](deuda-tecnica.md#dt-01) | `ranking-service` lee `gw_jugador` directo sin pasar por la API | Media |
 | [DT-02](deuda-tecnica.md#dt-02) | Sin migraciones automáticas (Flyway / Liquibase) | Media |
 | [DT-03](deuda-tecnica.md#dt-03) | `CreatePartidaRequest` requiere ambos mazoIds explícitos (temporal) | Baja |
-| [DT-04](deuda-tecnica.md#dt-04) | Cartas CLIMA y ESPECIAL no se pueden jugar (feature incompleta) | Baja |
-| [DT-05](deuda-tecnica.md#dt-05) | Estado de implementación de las 18 habilidades de líder sin confirmar | PENDIENTE |
+| [DT-04](deuda-tecnica.md#dt-04) | Habilidad `ESCUDO_IMPENETRABLE` sin implementar (ninguna carta del catálogo actual la usa) | Baja |
+| [DT-05](deuda-tecnica.md#dt-05) | ~~Estado de implementación de las 18 habilidades de líder sin confirmar~~ (confirmado: las 18 están implementadas) | — |
+| [DT-13](deuda-tecnica.md#dt-13) | `match-result` y creación de partida aceptan cualquier JWT de jugador (mitigado: resultados verificados y servicios solo en `127.0.0.1`) | Media |
+| [DT-22](deuda-tecnica.md#dt-22) | ~~La clave privada de los JWT estaba versionada en git~~ (rotada; queda en el historial) | Crítica |
+| [DT-23](deuda-tecnica.md#dt-23) | Credenciales de desarrollo de MySQL públicas (`root` / `admin`) | Baja |
