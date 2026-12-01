@@ -101,6 +101,21 @@ public final class Dto {
     public record Aceptar(long mazoId) {
     }
 
+    /** POST /api/v1/partidas/{id}/mulligan: hasta 2 cartas de la mano para cambiar (lista vacía = quedarse con la mano). */
+    public record Mulligan(List<Long> cartaPartidaIds) {
+    }
+
+    /**
+     * POST /api/v1/partidas/{id}/jugar-carta. fila: la de la unidad (obligatoria si es ágil) o la del cuerno/Mardroeme;
+     * targetCartaId: objetivo del señuelo; reviveCartaId/reviveFila: unidad que revive el médico (fila si es ágil).
+     */
+    public record JugarCarta(long cartaPartidaId, String fila, Long reviveCartaId, String reviveFila, Long targetCartaId) {
+    }
+
+    /** POST /api/v1/partidas/{id}/usar-lider: objetivo (robar/recuperar del cementerio) o 2 cartas a descartar. */
+    public record UsarLider(Long targetCartaPartidaId, List<Long> descartarIds) {
+    }
+
     /** GET /api/v1/partidas/{id} y /activa. estado: MULLIGAN, EN_CURSO o TERMINADA. */
     public record Partida(long id, String estado, int rondaActual, boolean esMiTurno, JugadorPartida yo,
                           JugadorPartida oponente, List<Ronda> rondas, List<CartaPartida> climaEnCampo,

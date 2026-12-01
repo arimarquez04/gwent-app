@@ -2,7 +2,7 @@
 
 Servidor MCP para que una sesión de Claude (Claude Code o Claude Desktop) use Gwent MS como un jugador. Es un cliente del BFF, igual que el frontend. Plan completo y fases: [docs/plan-mcp-server.md](../docs/plan-mcp-server.md).
 
-**Estado:** Fase 3. Tools de conexión, de consulta y de acción fuera de la partida.
+**Estado:** Fase 4. Claude puede jugar partidas completas: todas las tools del plan están implementadas.
 
 ## Tools
 
@@ -26,6 +26,20 @@ Servidor MCP para que una sesión de Claude (Claude Code o Claude Desktop) use G
 | `desafiar` | `jugadorId`, `mazoId` | Envía un desafío (el `jugadorId` sale de `ver_ranking`). |
 | `aceptar_desafio` | `desafioId`, `mazoId` | Empieza la partida (en mulligan). |
 | `rechazar_desafio`, `cancelar_desafio` | `desafioId` | Rechazar uno recibido o cancelar uno enviado. |
+
+| `esperar_turno` | `segundos?` (5-120, 50) | Consulta cada 2 s hasta que te toca o termina la partida, y devuelve la mesa. |
+| `mulligan` | `cartaIds` (0 a 2) | Cambia cartas de la mano al empezar (una vez). |
+| `jugar_carta` | `cartaId`, `fila?`, `objetivoId?`, `reviveId?`, `reviveFila?` | Juega una carta; los parámetros que pide cada una están en "Qué podés hacer". |
+| `usar_lider` | `objetivoId?`, `descartarIds?` | La habilidad del líder (una vez por partida). |
+| `pasar_ronda` | — | No jugás más en esta ronda. |
+| `abandonar_partida` ⚠️ | — | Perdés la partida. `destructiveHint`. |
+
+### La partida
+
+- `ver_partida` termina con **"Qué podés hacer"**: cada jugada posible con la tool y los parámetros exactos (`jugar_carta cartaId=812 fila=CUERPO_A_CUERPO|DISTANCIA`, `jugar_carta cartaId=820 objetivoId=501`…) y las cartas que no se pueden jugar ahora, con el motivo. Lo calcula `juego/JugadasValidas.java`, la misma lógica que usa el frontend.
+- `jugar_carta` y `usar_lider` validan con esa misma clase antes de llamar al BFF. Completan lo que se deduce (la fila de una unidad no ágil, la única fila libre para un cuerno) y, si algo no cuadra, el error lista las opciones válidas.
+- Las acciones van sobre la partida en curso (solo puede haber una) y devuelven la mesa actualizada: una llamada por jugada.
+- Si la partida termina mientras juega el rival, `/activa` ya no la devuelve: el servidor recuerda la última partida de la sesión, así `esperar_turno` y `ver_partida` muestran el resultado.
 
 Las reglas (copias, facción, límites, 22 unidades) las valida el backend: si rechaza algo, Claude recibe su mensaje con `isError`. Lo que se puede detectar antes de llamar (una carta repetida, 0 copias, una facción inexistente, una edición sin cambios) se explica sin llamar al BFF.
 

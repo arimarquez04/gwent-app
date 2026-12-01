@@ -12,6 +12,7 @@ import com.arimar.gwent.mcp.bff.dto.Dto.RankingEntry;
 import com.arimar.gwent.mcp.bff.dto.Dto.Ronda;
 import com.arimar.gwent.mcp.bff.dto.Dto.Solicitud;
 import com.arimar.gwent.mcp.bff.dto.Dto.Tablero;
+import com.arimar.gwent.mcp.juego.JugadasValidas;
 
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -201,11 +202,14 @@ public final class Formato {
                         .append(" — ").append(quien).append('\n');
             }
         }
+        // Al final, qué puede hacer ahora y con qué parámetros (JugadasValidas): es lo que Claude usa para decidir.
+        String jugadas = JugadasValidas.describir(p);
+        if (!jugadas.isEmpty()) sb.append('\n').append(jugadas);
         return sb.toString().stripTrailing();
     }
 
     /** Qué pasa ahora y qué le toca hacer al jugador. */
-    static String situacion(Partida p, String rival) {
+    public static String situacion(Partida p, String rival) {
         return switch (p.estado()) {
             case "TERMINADA" -> {
                 if (p.abandonadaPor() != null) {
